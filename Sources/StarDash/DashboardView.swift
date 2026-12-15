@@ -1,6 +1,15 @@
 import SwiftUI
 import ServiceManagement
 
+extension NSImage {
+    static let starDashMark: NSImage = {
+        let image = NSImage(named: "StarDashTemplate") ?? NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)!
+        image.isTemplate = true
+        image.accessibilityDescription = "星盘"
+        return image
+    }()
+}
+
 struct DashboardView: View {
     @ObservedObject var model: AppModel
     let floating: Bool
@@ -9,29 +18,33 @@ struct DashboardView: View {
     let setPinned: () -> Void
     let quit: () -> Void
     let editCommand: (CommandShortcut?) -> Void
+    var island = false
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 9) {
-                Image(systemName: "sparkles").font(.title2).foregroundStyle(.indigo)
+                Image(nsImage: NSImage(named: "AppIcon") ?? .starDashMark)
+                    .resizable().frame(width: 38, height: 38).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("星盘").font(.headline)
                     Text("电脑状态，一眼即知").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if floating {
+                if floating && !island {
                     Button { model.pinned.toggle(); setPinned() } label: {
                         Image(systemName: model.pinned ? "pin.fill" : "pin")
                     }
                     .help(model.pinned ? "取消置顶" : "置顶悬浮窗口")
                     .accessibilityLabel(model.pinned ? "取消置顶" : "置顶悬浮窗口")
                 }
-                Button(action: switchMode) {
-                    Image(systemName: floating ? "menubar.rectangle" : "rectangle.on.rectangle")
+                if !island {
+                    Button(action: switchMode) {
+                        Image(systemName: floating ? "menubar.rectangle" : "rectangle.on.rectangle")
+                    }
+                    .help(floating ? "回到菜单栏面板" : "切换为悬浮窗口")
+                    .accessibilityLabel(floating ? "回到菜单栏面板" : "切换为悬浮窗口")
                 }
-                .help(floating ? "回到菜单栏面板" : "切换为悬浮窗口")
-                .accessibilityLabel(floating ? "回到菜单栏面板" : "切换为悬浮窗口")
             }
             .buttonStyle(.borderless)
 
@@ -99,7 +112,9 @@ struct DashboardView: View {
         .padding(18)
         .frame(width: 372)
         .fixedSize(horizontal: true, vertical: true)
-        .background(.regularMaterial)
+        .background {
+            if !island { Rectangle().fill(.regularMaterial) }
+        }
         .onChange(of: model.compact) { _ in resize() }
         .onChange(of: model.showCPU) { _ in resize() }
         .onChange(of: model.showMemory) { _ in resize() }

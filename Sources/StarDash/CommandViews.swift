@@ -3,6 +3,17 @@ import SwiftUI
 // Disambiguate the property wrapper from the newer SDK's same-named macro.
 private typealias ViewState<Value> = State<Value>
 
+private func shortcutTint(_ symbol: String) -> Color {
+    switch symbol {
+    case "bolt.fill": return .orange
+    case "hammer.fill": return .purple
+    case "folder.fill": return .blue
+    case "network": return .teal
+    case "arrow.clockwise": return .green
+    default: return .indigo
+    }
+}
+
 struct CommandShortcutsView: View {
     @ObservedObject var model: AppModel
     let edit: (CommandShortcut?) -> Void
@@ -25,16 +36,20 @@ struct CommandShortcutsView: View {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 8) {
                         ForEach(model.commands) { command in
+                            let tint = shortcutTint(command.icon)
                             Button { model.runCommand(command) } label: {
                                 VStack(spacing: 5) {
-                                    Image(systemName: command.icon).font(.system(size: 22)).foregroundStyle(.indigo)
-                                    Text(command.name).font(.caption).lineLimit(1)
+                                    Image(systemName: command.icon).font(.system(size: 20, weight: .medium))
+                                        .foregroundStyle(tint).frame(height: 24)
+                                    Text(command.name).font(.caption).lineLimit(1).minimumScaleFactor(0.85)
                                 }
+                                .padding(.horizontal, 4)
                                 .frame(maxWidth: .infinity).frame(height: 64)
-                                .background(Color.indigo.opacity(0.065), in: RoundedRectangle(cornerRadius: 10))
+                                .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .help("\(command.name) · 在终端运行\n\(command.command)")
+                            .help("\(command.name) · 在新终端窗口运行\n\(command.command)")
                             .accessibilityLabel("运行命令：\(command.name)")
                             .contextMenu {
                                 Button("编辑命令") { edit(command) }
@@ -44,7 +59,7 @@ struct CommandShortcutsView: View {
                     }
                 }
                 .frame(height: CGFloat(min(2, (model.commands.count + 3) / 4)) * 72 - 8)
-                Text("点击运行 · 右键编辑或删除").font(.caption2).foregroundStyle(.secondary)
+                Text("点击在新终端窗口运行 · 右键编辑或删除").font(.caption2).foregroundStyle(.secondary)
             }
             if let message = error ?? model.commandMessage {
                 Text(message).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
@@ -89,10 +104,12 @@ struct CommandEditorView: View {
             HStack(spacing: 10) {
                 Text("图标").font(.subheadline)
                 ForEach(CommandShortcut.icons, id: \.self) { symbol in
+                    let tint = shortcutTint(symbol)
                     Button { icon = symbol } label: {
-                        Image(systemName: symbol).frame(width: 32, height: 30)
-                            .background(icon == symbol ? Color.indigo.opacity(0.18) : .clear,
+                        Image(systemName: symbol).foregroundStyle(tint).frame(width: 32, height: 30)
+                            .background(icon == symbol ? tint.opacity(0.18) : .clear,
                                         in: RoundedRectangle(cornerRadius: 6))
+                            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(icon == symbol ? tint : .clear))
                     }
                     .buttonStyle(.plain).accessibilityLabel("图标：\(symbol)")
                     .accessibilityAddTraits(icon == symbol ? .isSelected : [])
@@ -103,7 +120,7 @@ struct CommandEditorView: View {
                 .frame(height: 130).padding(4)
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.3)))
                 .accessibilityLabel("终端命令")
-            Text("点击图标后在系统终端用 zsh 执行，默认从个人主目录开始。可用 cd 指定目录，支持多行命令。保存不会执行。")
+            Text("点击快捷方式会新开一个终端窗口，直接输入并运行命令。可用 cd 指定目录，支持多行。保存时不会执行。")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
             HStack {

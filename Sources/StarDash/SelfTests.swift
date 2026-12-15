@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import IOKit.pwr_mgt
 
@@ -43,6 +44,61 @@ enum SelfTests {
         print("PASS: 16 项计算、异常边界及本机采集检查")
         try commands()
         try cli()
+        try island()
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            try check(NSImage(named: "AppIcon")?.isValid == true, "应用图标未打包")
+            try check(NSImage(named: "StarDashTemplate")?.isValid == true && NSImage.starDashMark.isTemplate,
+                      "菜单栏模板图标不可用")
+            try check(Bundle.main.object(forInfoDictionaryKey: "NSAppleEventsUsageDescription") != nil,
+                      "应用缺少终端自动化用途说明")
+            print("PASS: 应用图标、菜单栏模板和自动化用途说明")
+        }
+    }
+
+    private static func island() throws {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let visible = CGRect(x: 0, y: 54, width: 1512, height: 895)
+        let notch = CGRect(x: 663.5, y: 950, width: 185, height: 32)
+        let frames = IslandLayout.frames(screen: screen, visible: visible, notch: notch,
+                                         content: CGSize(width: 372, height: 600))
+        try check(frames.topInset == 32, "刘海高度应留给内容顶部")
+        try check(frames.collapsed.width == 185 && abs(frames.collapsed.midX - 756) < 0.1, "收起时应贴住刘海宽度并居中")
+        try check(frames.collapsed.maxY == screen.maxY, "收起时顶部应接到屏幕上沿")
+        try check(frames.collapsed.minY < notch.minY, "收起时要在刘海下方露出一截")
+        try check(frames.collapsed.maxX <= notch.maxX + 0.1, "收起时不能盖住刘海两侧的菜单栏")
+        try check(frames.hitCollapsed.contains(CGPoint(x: 756, y: 966)), "指针在刘海中间应算进入")
+        try check(!frames.hitCollapsed.contains(CGPoint(x: 200, y: 970)), "菜单栏两端不算灵动岛")
+        try check(frames.expanded.maxY == screen.maxY && frames.expanded.width == 372, "展开应从刘海向下长出")
+        try check(frames.hitExpanded.contains(CGPoint(x: 756, y: frames.expanded.midY)), "展开后面板中间仍算在里面")
+        try check(frames.hitExpanded.contains(CGPoint(x: 756, y: 966)), "展开后刘海位置仍算在里面")
+
+        let plain = IslandLayout.frames(screen: screen, visible: visible, notch: nil,
+                                        content: CGSize(width: 372, height: 400))
+        try check(plain.topInset == 0 && plain.collapsed.maxY <= visible.maxY, "没有刘海时应收在菜单栏下面")
+
+        var pointer = IslandPointer()
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        try check(pointer.update(inside: true, now: start, holdOpen: false) == .none, "刚碰到不应立刻展开")
+        try check(pointer.update(inside: true, now: start.addingTimeInterval(0.09), holdOpen: false) == .expand, "停在上面应展开")
+        try check(pointer.update(inside: false, now: start.addingTimeInterval(0.1), holdOpen: false) == .none, "刚离开不应立刻收起")
+        try check(pointer.update(inside: true, now: start.addingTimeInterval(0.2), holdOpen: false) == .none, "离开途中又回来应保持展开")
+        try check(pointer.update(inside: false, now: start.addingTimeInterval(0.3), holdOpen: false) == .none, "再次离开开始计时")
+        try check(pointer.update(inside: false, now: start.addingTimeInterval(0.63), holdOpen: false) == .collapse, "离开一会儿应收起")
+        try check(pointer.setPinned(true) == .expand, "点菜单栏应固定展开")
+        try check(pointer.update(inside: false, now: start.addingTimeInterval(2), holdOpen: false) == .none && pointer.expanded,
+                  "固定后指针离开也保持展开")
+        _ = pointer.setPinned(false)
+        try check(pointer.update(inside: false, now: start.addingTimeInterval(2.1), holdOpen: true) == .none && pointer.expanded,
+                  "菜单打开时不能收起")
+        try check(pointer.update(inside: false, now: start.addingTimeInterval(2.2), holdOpen: false) == .none, "菜单关掉后才开始计时")
+        try check(pointer.update(inside: false, now: start.addingTimeInterval(2.53), holdOpen: false) == .collapse, "菜单关闭并且指针在外面应能收起")
+
+        if let live = NSScreen.screens.first(where: { IslandLayout.notch(on: $0) != nil }),
+           let liveNotch = IslandLayout.notch(on: live) {
+            try check(abs(liveNotch.midX - live.frame.midX) < 2 && liveNotch.minY >= live.visibleFrame.maxY - 2,
+                      "本机刘海应在内置屏顶部正中")
+        }
+        print("PASS: 灵动岛位置、命中区域和指针展开收起")
     }
 
     private static func cli() throws {
@@ -114,35 +170,14 @@ enum SelfTests {
         try check(rejected && defaults.data(forKey: "commands") == corrupt && damaged.commands.isEmpty,
                   "保存失败必须保留原始数据及内存状态")
 
-        let manager = FileManager.default
-        let root = manager.temporaryDirectory.appendingPathComponent("StarDash-Test-\(UUID().uuidString)")
-        defer { try? manager.removeItem(at: root) }
-        let home = root.appendingPathComponent("中文 home's folder")
-        try manager.createDirectory(at: home, withIntermediateDirectories: true)
-        let output = root.appendingPathComponent("result.txt")
-        let body = "printf '%s\\n' \"it's fine\" '中文 空格' '$HOME $(exit 9) `exit 8`' > \(TerminalCommand.shellQuote(output.path))\npwd >> \(TerminalCommand.shellQuote(output.path))\nexit 7"
-        let probe = try CommandShortcut(name: "不要执行 $(exit 99)", command: body)
-        let script = try TerminalCommand.prepare(probe)
-        defer { try? manager.removeItem(at: script.deletingLastPathComponent()) }
-        let attributes = try manager.attributesOfItem(atPath: script.path)
-        try check((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o700, "命令脚本必须仅本人可读写执行")
-        try TerminalCommand.script(for: probe, home: home).write(to: script, atomically: true, encoding: .utf8)
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        process.arguments = [script.path]
-        var environment = ProcessInfo.processInfo.environment
-        environment["ZDOTDIR"] = root.path
-        process.environment = environment
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        process.waitUntilExit()
-        let result = try String(contentsOf: output, encoding: .utf8)
-        try check(result == "it's fine\n中文 空格\n$HOME $(exit 9) `exit 8`\n\(home.path)\n",
-                  "命令原文、引号、Unicode、多行或工作目录未正确传递")
-        try check(process.terminationStatus == 7, "命令退出码未保留")
-        try check(!manager.fileExists(atPath: script.deletingLastPathComponent().path), "执行后未清理临时脚本")
-        print("PASS: 命令校验、增改删恢复、损坏数据保护、权限、真实 zsh 转义执行、目录、退出码及临时清理")
+        let raw = #"printf '%s\n' "it's fine" '中文 空格' '$HOME $(exit 9) `exit 8`' | cat"# + "\ncd ~/项目 && pwd"
+        let event = TerminalCommand.commandEvent(raw, pid: getpid())
+        try check(event.eventClass == kAECoreSuite && event.eventID == kAEDoScript, "应由终端直接执行命令")
+        try check(event.numberOfItems == 1 && event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue == raw,
+                  "应原样发送唯一的命令参数，不指定已有窗口、不插入脚本或退出指令")
+        try check(TerminalCommand.failureMessage(Int(errAEEventNotPermitted)).contains("自动化"), "拒绝时应说明如何授权")
+        try check(TerminalCommand.failureMessage(Int(errAETimeout)).contains("重复执行"), "超时后应避免重复执行")
+        print("PASS: 命令增改删、恢复与损坏数据保护、终端新窗口、原文传递及权限提示")
     }
 
     static func power() throws {

@@ -1,6 +1,6 @@
-# StarDash 发布准备
+# StarDash 发布流程
 
-截至 2026-11-19，只交付本地体验包，尚无 GitHub Release，也未把 StarDash 加入 `StarDreamTech/homebrew-tap`。下文是待执行的发布流程，不代表已经发布。
+通过 [GitHub Release](https://github.com/StarDreamTech/StarDash/releases) 分发安装包，通过 [星梦科技的 Tap](https://github.com/StarDreamTech/homebrew-tap) 提供 Homebrew 安装。
 
 ## 生成材料
 
@@ -18,19 +18,19 @@
 
 文件名中的 VERSION 是实际版本号；生成的 Cask 包含该 ZIP 的真实 SHA256、正式下载 URL、最低 macOS 13 声明、arm64 限制、应用与 `stardash` CLI 入口。脚本不会创建标签、上传文件或修改 Homebrew 源。
 
-当前构建使用本地临时签名，没有 Apple 开发者签名或公证。公开分发前需完成正式签名／公证及相应安装验证；若重签或重新归档导致 ZIP 变化，必须重新生成校验和并更新 Cask，不得沿用旧 SHA256。
+当前构建使用本地临时签名，没有 Apple 开发者签名或公证。0.4.0 在 README、发行说明和 Cask 中明确标注未公证及首次启动可能受阻。将来改用 Developer ID 签名并公证时，同步修改打包脚本的提示。若重签或重新归档导致 ZIP 变化，必须重新生成校验和并更新 Cask，不得沿用旧 SHA256。
 
 ## 正式发布顺序
 
-1. 确认版本、提交、签名、公证和安装验证，再为对应提交创建 `vVERSION` Release，上传同名 ZIP 与校验和。
+1. 确认版本、提交、签名与公证状态、解包自检和安装说明，再为对应提交创建 `vVERSION` Release，上传同名 ZIP 与校验和。
 2. 验证公开下载的 ZIP 与 SHA256，再把生成的 `stardash.rb` 加入官方 Homebrew 仓库的 `Casks/`；按该仓库流程审查并发布。
-3. 从干净安装测试以下命令。**目前没有公开 Cask，尚不能使用这一安装命令。**
+3. 在干净环境核对 Cask 来源并验证安装。
 
 ```sh
 brew install --cask stardreamtech/tap/stardash
 stardash version
 stardash status
-stardash skill install codex
+stardash skill path
 ```
 
 4. 后续发布较新版本时，在旧版本的 Homebrew 安装上验证“更新并重启”：新 PID、新版本，原设置和快捷命令保留，防休眠结束；同时验证升级失败时当前进程继续运行。

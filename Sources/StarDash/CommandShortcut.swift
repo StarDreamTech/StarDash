@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 
 struct CommandShortcut: Codable, Identifiable, Equatable {
     let id: UUID
@@ -26,51 +27,68 @@ struct CommandShortcut: Codable, Identifiable, Equatable {
 }
 
 enum TerminalCommand {
-    static func shellQuote(_ text: String) -> String {
-        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    private static let terminalID = "com.apple.Terminal"
+    private static let queue = DispatchQueue(label: "StarDash.terminal", qos: .userInitiated)
+
+    // Terminal.sdef: "do script" (core/dosc) without an "in" parameter creates a new window.
+    // Send text as the direct parameter, never as AppleScript source or a shell wrapper.
+    static func commandEvent(_ command: String, pid: pid_t) -> NSAppleEventDescriptor {
+        let event = NSAppleEventDescriptor(eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(kAEDoScript),
+                                           targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid),
+                                           returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        event.setParam(NSAppleEventDescriptor(string: command), forKeyword: AEKeyword(keyDirectObject))
+        return event
     }
 
-    static func script(for shortcut: CommandShortcut, home: URL) -> String {
-        """
-        #!/bin/zsh
-        /bin/rm -f -- "$0"
-        /bin/rmdir -- "${0:h}" 2>/dev/null
-        cd -- \(shellQuote(home.path)) || exit 1
-        exec /bin/zsh -lic \(shellQuote(shortcut.command))
-
-        """
-    }
-
-    static func prepare(_ shortcut: CommandShortcut) throws -> URL {
-        let manager = FileManager.default
-        let directory = manager.temporaryDirectory.appendingPathComponent("StarDash-\(UUID().uuidString)", isDirectory: true)
-        try manager.createDirectory(at: directory, withIntermediateDirectories: false,
-                                    attributes: [.posixPermissions: 0o700])
-        do {
-            let file = directory.appendingPathComponent("运行命令.command")
-            try Data(script(for: shortcut, home: manager.homeDirectoryForCurrentUser).utf8)
-                .write(to: file, options: .withoutOverwriting)
-            try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
-            return file
-        } catch {
-            try? manager.removeItem(at: directory)
-            throw error
+    static func failureMessage(_ code: Int) -> String {
+        switch code {
+        case Int(errAEEventNotPermitted), Int(errAEEventWouldRequireUserConsent):
+            return "请在「系统设置 → 隐私与安全性 → 自动化」中允许星盘控制终端，然后重新点击命令。"
+        case Int(errAETimeout):
+            return "终端响应超时。请先检查新窗口，避免重复执行。"
+        default:
+            return "无法发送命令到终端（错误 \(code)）。"
         }
     }
 
     static func run(_ shortcut: CommandShortcut, completion: @escaping (String?) -> Void) {
-        do {
-            guard let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
-                completion("找不到系统终端。")
-                return
+        func submit(to terminal: NSRunningApplication) {
+            // Waiting for macOS Automation consent must not block the panel or CLI.
+            queue.async {
+                let event = commandEvent(shortcut.command, pid: terminal.processIdentifier)
+                do {
+                    let reply = try event.sendEvent(options: [.waitForReply, .canInteract], timeout: 120)
+                    let code = reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber))?.int32Value ?? 0
+                    DispatchQueue.main.async {
+                        if code == 0 { terminal.activate(options: []) }
+                        completion(code == 0 ? nil : failureMessage(Int(code)))
+                    }
+                } catch {
+                    DispatchQueue.main.async { completion(failureMessage((error as NSError).code)) }
+                }
             }
-            let file = try prepare(shortcut)
-            NSWorkspace.shared.open([file], withApplicationAt: terminal, configuration: .init()) { _, error in
-                if error != nil { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-                DispatchQueue.main.async { completion(error.map { "无法打开终端：\($0.localizedDescription)" }) }
+        }
+
+        if let terminal = NSRunningApplication.runningApplications(withBundleIdentifier: terminalID).first {
+            submit(to: terminal)
+            return
+        }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: terminalID) else {
+            completion("找不到系统终端。")
+            return
+        }
+        // Launch without the default empty window. Only "do script" should open one.
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        configuration.appleEvent = NSAppleEventDescriptor(
+            eventClass: AEEventClass(kASAppleScriptSuite), eventID: AEEventID(kASLaunchEvent),
+            targetDescriptor: NSAppleEventDescriptor(bundleIdentifier: terminalID),
+            returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { app, error in
+            DispatchQueue.main.async {
+                if let app { submit(to: app) }
+                else { completion("无法打开终端：\(error?.localizedDescription ?? "启动失败")") }
             }
-        } catch {
-            completion("无法准备命令：\(error.localizedDescription)")
         }
     }
 }

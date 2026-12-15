@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private var popupHost: NSHostingController<DashboardView>?
     private var panelHost: NSHostingController<DashboardView>?
     private var floating = false
+    private var island: IslandController?
     private var control: LocalControl?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -23,8 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         createMenu()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "星盘")
-            button.toolTip = "星盘 · 电脑状态"
+            button.image = .starDashMark
+            button.toolTip = "星盘 · 移到屏幕顶部中间展开，再点这里可固定"
             button.target = self
             button.action = #selector(togglePanel)
         }
@@ -34,13 +35,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         popupHost = NSHostingController(rootView: dashboard(floating: false))
         popover.contentViewController = popupHost
         resizeViews()
-        model.setVisible(false)
-        if !CommandLine.arguments.contains("--background") &&
-            (CommandLine.arguments.contains("--show-window") || UserDefaults.standard.bool(forKey: "preferFloating")) {
-            showFloating()
-        } else {
-            floating = UserDefaults.standard.bool(forKey: "preferFloating")
+        let island = IslandController(model: model) { [weak self] in
+            guard let self else { fatalError("星盘已退出") }
+            return self.dashboard(floating: false, island: true)
         }
+        island.start()
+        self.island = island
+        model.setVisible(true)
+        floating = UserDefaults.standard.bool(forKey: "preferFloating")
+        if CommandLine.arguments.contains("--show-window") { showFloating() }
     }
 
     private func settings() -> [String: Bool] {
@@ -56,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             return ["running": true, "version": AppLifecycle.version, "pid": ProcessInfo.processInfo.processIdentifier,
                     "metrics": try ControlJSON.object(model.snapshot), "settings": settings(),
                     "mode": floating ? "floating" : "panel", "commands_count": model.commands.count,
+                    "island": island?.status ?? ["expanded": false, "pinned": false],
                     "command_message": model.commandMessage as Any? ?? NSNull(),
                     "awake": ["active": model.awake.isActive, "remaining_seconds": model.awake.remaining],
                     "startup": model.lifecycle.loginStatus,
@@ -133,13 +137,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         }
     }
 
-    private func dashboard(floating: Bool) -> DashboardView {
+    private func dashboard(floating: Bool, island: Bool = false) -> DashboardView {
         DashboardView(model: model, floating: floating,
                       switchMode: { [weak self] in self?.switchMode() },
                       resize: { [weak self] in self?.resizeViews() },
                       setPinned: { [weak self] in self?.panel?.level = self?.model.pinned == true ? .floating : .normal },
                       quit: { NSApp.terminate(nil) },
-                      editCommand: { [weak self] command in self?.showCommandEditor(command) })
+                      editCommand: { [weak self] command in self?.showCommandEditor(command) },
+                      island: island)
     }
 
     private func showCommandEditor(_ command: CommandShortcut?) {
@@ -172,18 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     @objc private func togglePanel() {
-        if floating {
-            if panel?.isVisible == true {
-                panel?.orderOut(nil)
-                model.setVisible(false)
-            } else {
-                showFloating()
-            }
-        } else if popover.isShown {
-            popover.performClose(nil)
-        } else {
-            showPopover()
-        }
+        island?.togglePinned()
     }
 
     private func showPopover() {
@@ -248,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 panel.setFrameOrigin(origin)
                 self.keepOnScreen(panel)
             }
+            self.island?.contentChanged()
         }
     }
 
@@ -262,19 +257,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         sender.orderOut(nil)
-        model.setVisible(false)
+        model.setVisible(true)
         return false
     }
 
     func popoverDidShow(_ notification: Notification) { model.setVisible(true) }
-    func popoverDidClose(_ notification: Notification) { model.setVisible(floating && panel?.isVisible == true) }
+    func popoverDidClose(_ notification: Notification) { model.setVisible(true) }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         if let panel, panel.isVisible { keepOnScreen(panel) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if floating { showFloating() } else { showPopover() }
+        if island?.status["expanded"] != true { island?.togglePinned() }
         return true
     }
 
@@ -288,7 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         return .terminateNow
     }
 
-    func applicationWillTerminate(_ notification: Notification) { control?.stop(); model.shutdown() }
+    func applicationWillTerminate(_ notification: Notification) { island?.stop(); control?.stop(); model.shutdown() }
 }
 
 do {

@@ -1,10 +1,10 @@
 # 星盘 CLI 与 AI 调用
 
-0.3.0 的 `stardash` 与原生界面控制同一个应用实例，不复制一份设置或防休眠状态。CLI 通过当前用户会话内的本地消息端口通信，不开放网络端口。
+`stardash` 与原生界面控制同一个应用实例，不复制一份设置或防休眠状态。CLI 通过当前用户会话内的本地消息端口通信，不开放网络端口。
 
 ## 入口与结果
 
-Homebrew 发布后由 Cask 提供 `stardash`；源码构建可使用 `./scripts/install-cli.sh` 或直接调用 `build/StarDash.app/Contents/Resources/stardash-cli`。无参数、`help`、`--help` 显示帮助；其他结果为 JSON。`ok: true` 对应退出码 0，`ok: false` 对应 1。`--json` 可作为首个参数，输出格式相同。
+`brew install --cask stardreamtech/tap/stardash` 同时提供应用与 `stardash`；源码构建可使用 `./scripts/install-cli.sh` 或直接调用 `build/StarDash.app/Contents/Resources/stardash-cli`。无参数、`help`、`--help` 显示帮助；其他结果为 JSON。`ok: true` 对应退出码 0，`ok: false` 对应 1。`--json` 可作为首个参数，输出格式相同。
 
 `metrics` 独立采集两次，间隔 1 秒，不启动界面。`status` 在应用停止时返回 `running: false`，不会启动应用；其余应用控制命令会在后台启动应用。无效参数会在启动前被拒绝。
 
@@ -39,7 +39,7 @@ stardash commands add --name '查看项目' --command 'git -C ~/project status'
 stardash commands list
 ```
 
-随后用实际返回的 UUID 编辑、运行或删除。参数必须作为一个完整的 shell 参数传入，尤其是命令含空格、引号或换行时。CLI 不改写原文，执行方式与点击命令图标一致。`commands run` 的 `accepted: true` 仅表示已请求终端执行，命令是否结束或成功以终端为准；终端打开失败会写入面板及 `status.command_message`。
+随后用实际返回的 UUID 编辑、运行或删除。参数必须作为一个完整的 shell 参数传入，尤其是命令含空格、引号或换行时。与点击快捷图标相同，每次运行都会在新的系统终端窗口直接执行原文。首次使用可能需要允许星盘控制终端。`commands run` 的 `accepted: true` 仅表示已请求终端执行，命令是否结束或成功以终端为准；终端打开失败会写入面板及 `status.command_message`。
 
 ## 异步状态
 

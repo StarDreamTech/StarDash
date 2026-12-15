@@ -68,14 +68,14 @@ enum HomebrewUpdate {
               casks[0]["token"] as? String == "stardash",
               casks[0]["tap"] as? String == "stardreamtech/tap",
               let installed = casks[0]["installed"] as? String, !installed.isEmpty else {
-            throw dashError("星盘尚未通过官方 Homebrew 源安装。发布后请先安装 stardreamtech/tap/stardash。")
+            throw dashError("请先通过 Homebrew 安装 stardreamtech/tap/stardash，再使用此更新功能。")
         }
         return installed
     }
 }
 
 final class AppLifecycle: ObservableObject {
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.3.0" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.0" }
     @Published private(set) var loginStatus = "disabled"
     @Published private(set) var updateState = "idle"
     @Published private(set) var latestVersion: String?

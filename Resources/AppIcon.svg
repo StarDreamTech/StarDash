@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2=".86" y2="1">
+      <stop stop-color="#2943A2"/>
+      <stop offset=".46" stop-color="#101B51"/>
+      <stop offset=".76" stop-color="#180F49"/>
+      <stop offset="1" stop-color="#5136AA"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".26" cy="0" r=".89">
+      <stop stop-color="#429EFF" stop-opacity=".76"/>
+      <stop offset="1" stop-color="#1A27AF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2=".3" y2="1">
+      <stop stop-color="#A2EFFF"/>
+      <stop offset=".43" stop-color="#89B0FF" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#B592FF" stop-opacity=".42"/>
+    </linearGradient>
+    <linearGradient id="dial" gradientUnits="userSpaceOnUse" x1="558" y1="222" x2="400" y2="780">
+      <stop stop-color="#A6F6FF"/>
+      <stop offset=".36" stop-color="#5ECEFF"/>
+      <stop offset=".7" stop-color="#7489FF"/>
+      <stop offset="1" stop-color="#B598FF"/>
+    </linearGradient>
+    <linearGradient id="star" x1="0" y1="0" x2=".26" y2="1">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".5" stop-color="#F5FDFF"/>
+      <stop offset="1" stop-color="#9EBBFF"/>
+    </linearGradient>
+    <radialGradient id="beacon" cx=".35" cy=".22" r=".85">
+      <stop stop-color="#EAFFFF"/>
+      <stop offset=".5" stop-color="#8DFFFA"/>
+      <stop offset="1" stop-color="#3DE0FB"/>
+    </radialGradient>
+    <path id="tile" d="M512 100H420C308 100 251 104 200 137Q162 162 137 200C104 251 100 308 100 420V604C100 716 104 773 137 824Q162 862 200 887C251 920 308 924 420 924H604C716 924 773 920 824 887Q862 862 887 824C920 773 924 716 924 604V420C924 308 920 251 887 200Q862 162 824 137C773 104 716 100 604 100Z"/>
+    <path id="arc" d="M371 758A282 282 0 0 1 622 254M772 404A282 282 0 0 1 653 758"/>
+    <path id="spark" d="M499 323Q512 281 525 323C562 446 578 462 701 499Q743 512 701 525C576 565 562 582 526 791Q512 855 498 791C462 582 448 565 323 525Q281 512 323 499C446 462 462 446 499 323Z"/>
+  </defs>
+  <g xmlns:xlink="http://www.w3.org/1999/xlink">
+    <use xlink:href="#tile" y="12" fill="#0F1436" opacity=".24"/>
+    <use xlink:href="#tile" fill="url(#sky)"/>
+    <use xlink:href="#tile" fill="url(#light)" stroke="url(#rim)" stroke-width="6"/>
+    <g fill="none" stroke-width="60" stroke-linecap="round">
+      <use xlink:href="#arc" y="11" stroke="#070F40" opacity=".4"/>
+      <use xlink:href="#arc" stroke="url(#dial)"/>
+    </g>
+    <circle cx="712" cy="314" r="52" fill="url(#beacon)"/>
+    <use xlink:href="#spark" y="12" fill="#080F44" opacity=".42"/>
+    <use xlink:href="#spark" fill="url(#star)"/>
+    <path fill="#FFFFFF" d="M512 302V512H302Q302 505 323 499C446 462 462 446 499 323Q505 302 512 302Z"/>
+    <path fill="#B7DAFF" opacity=".62" d="M512 302V512H722Q722 505 701 499C578 462 562 446 525 323Q519 302 512 302Z"/>
+    <path fill="#FFFFFF" opacity=".79" d="M512 512H722Q722 519 701 525C576 565 562 582 526 791Q519 823 512 823Z"/>
+  </g>
+</svg>

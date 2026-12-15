@@ -1,8 +1,14 @@
 # 星盘本机验证
 
-最近验证：2026-11-19。环境：Apple Silicon arm64，macOS 27.2.1，Swift 6.4.2。
+最近验证于 2026-12-15，使用 Apple Silicon arm64、macOS 27.2.1 和 Swift 6.4.2。
 
-## 0.3.0 自启、更新入口、CLI 与 AI Skill
+## 2026-12-15 快捷命令与图标
+
+- `./scripts/build.sh`、严格签名验证和安装副本自检均通过。系统读取的应用图标、悬浮面板的图标及命令配色已核对。[2026-12-15 | Codex | GPT-6]
+- 终端已运行时，通过悬浮面板的测试按钮和 CLI 分别触发命令，每次新增一个窗口。窗口显示命令原文，未见 `运行命令.command`，结束后回到交互提示符。测试条目和窗口已清理。[2026-12-15 | Codex | GPT-6]
+- 单独运行 `scripts/test-cli.py` 的 `check_terminal`，验证中文、引号、多行、管道、一次执行及原交互 Shell 存活。本轮没有关闭已有终端来测试冷启动，未重跑更新与登录项流程。[2026-12-15 | Codex | GPT-6]
+
+## 2026-11-19 · 0.3.0 自启、更新入口、CLI 与 AI Skill
 
 - release 构建、完整应用包自检、本地临时签名和严格签名验证通过。保留原有指标／命令检查，新增 CLI 参数边界、选项重复／未知拒绝、原文保留、数字版本比较、正式发布信息和官方 Cask 来源校验。
 - 实际运行包内 CLI 及名为 `stardash` 的符号链接：版本、独立指标、离线状态、错误 JSON 与退出码通过。修复 macOS 不区分大小写造成入口覆盖主程序的问题；包内脚本改放 Resources，主程序保留 Mach-O 格式。
@@ -14,7 +20,7 @@
 - Skill 校验通过；临时 Codex 目录中实际安装成功、重复安装幂等、不同内容拒绝覆盖。已安装本机 CLI 链接及 Codex／Claude Skill，安装后实际读取核对。
 - `package-release.sh` 生成 0.3.0 ZIP、校验和及含真实 SHA256 的 Cask；Ruby／zsh 语法、ZIP 完整性和归档解包后的签名及 CLI 验证通过。脚本没有创建 Release 或发布 Homebrew。
 
-截至本次验证，GitHub Release 列表为空，官方 `StarDreamTech/homebrew-tap` 的 Casks 和 Formula 均没有 StarDash。真实 Homebrew 版本间升级、下载版首次安装、登录后的自动启动、系统审批分支、最低 macOS 13、Intel、长期资源占用和菜单栏面板内所有按钮仍未实测。未进行 Apple 开发者签名或公证，未新增第三方运行时依赖。本轮不重复与改动无关的完整防休眠超时测试，沿用 0.1.0 的系统超时证据。
+截至 2026-11-19，GitHub Release 列表为空，官方 `StarDreamTech/homebrew-tap` 的 Casks 和 Formula 均没有 StarDash。真实 Homebrew 版本间升级、下载版首次安装、登录后的自动启动、系统审批分支、最低 macOS 13、Intel、长期资源占用和菜单栏面板内所有按钮仍未实测。未进行 Apple 开发者签名或公证，未新增第三方运行时依赖。本轮不重复与改动无关的完整防休眠超时测试，沿用 0.1.0 的系统超时证据。
 
 本轮生成／更新 `.build/`、`build/StarDash.app`、`build/release/` 及工作目录内截图。写入应用自己的设置与测试快捷命令，设置已恢复、测试命令及独立自检域已删除，电源断言已释放。登录项测试留下星盘的系统登录项记录，最终为关闭；未安装到 Applications。新增 `~/.local/bin/stardash` 符号链接、`~/.codex/skills/stardash` 与 `~/.claude/skills/stardash`；未覆盖原有其他文件。校验器通过临时 uv 环境安装 PyYAML，缓存保留。终端留下测试会话及系统正常生成的会话／历史记录。
 

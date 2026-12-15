@@ -2,6 +2,7 @@
 """Exercise the bundled CLI against the real app; restore settings and our own test shortcut."""
 import json
 import os
+import plistlib
 from pathlib import Path
 import shlex
 import subprocess
@@ -10,6 +11,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "build/StarDash.app/Contents/Resources/stardash-cli"
+VERSION = plistlib.loads((ROOT / "Resources/Info.plist").read_bytes())["CFBundleShortVersionString"]
 
 
 def call(*args, ok=True, env=None):
@@ -30,8 +32,30 @@ def wait_for(predicate, seconds=35):
     raise AssertionError("StarDash did not reach the expected state")
 
 
+def check_terminal(command_id):
+    """Exercise Terminal with a disposable shortcut, including the shell after execution."""
+    with tempfile.TemporaryDirectory(prefix="StarDash-Terminal-") as directory:
+        output = Path(directory) / "result.txt"
+        expected = "CLI OK 中文 ' $HOME $(exit 9)"
+        shell = (f"printf '%s\\n' {shlex.quote(expected)} | cat >> {shlex.quote(str(output))}\n"
+                 f"""printf '%s\\n' "$$" "$-" >> {shlex.quote(str(output))}""")
+        call("commands", "edit", command_id, "--command", shell)
+        assert not output.exists()
+        assert call("commands", "run", command_id)["accepted"] is True
+        deadline = time.monotonic() + 120
+        while not output.exists() or len(output.read_text().splitlines()) < 3:
+            error = call("status").get("command_message")
+            assert not error, error
+            assert time.monotonic() < deadline, "Terminal did not complete the test command"
+            time.sleep(0.2)
+        time.sleep(1)
+        text, pid, flags = output.read_text().splitlines()
+        assert text == expected and "i" in flags, "Expected exact text and an interactive shell"
+        os.kill(int(pid), 0)  # Check the original shell is still alive without sending it a signal.
+
+
 def main():
-    assert call("version")["version"] == "0.3.0"
+    assert call("version")["version"] == VERSION
     before = call("status")
     call("awake", "start", "--minutes", "0", ok=False)
     assert call("status")["running"] == before["running"], "Invalid requests must not launch the app"
@@ -41,7 +65,7 @@ def main():
         link = root / "stardash"
         link.symlink_to(CLI)
         linked = subprocess.run([str(link), "version"], capture_output=True, text=True, timeout=10)
-        assert json.loads(linked.stdout)["version"] == "0.3.0", "Symlink entry must resolve to the app binary"
+        assert json.loads(linked.stdout)["version"] == VERSION, "Symlink entry must resolve to the app binary"
         env = dict(os.environ, CODEX_HOME=str(root / "codex"))
         installed = call("skill", "install", "codex", env=env)
         assert installed["changed"] is True
@@ -65,16 +89,7 @@ def main():
         assert any(item["id"] == command_id for item in call("commands", "list")["commands"])
         edited = call("commands", "edit", command_id, "--name", "CLI 验证条目")["command"]
         assert edited["name"] == "CLI 验证条目" and edited["command"] == raw
-        with tempfile.TemporaryDirectory(prefix="StarDash-Terminal-") as directory:
-            output = Path(directory) / "result.txt"
-            expected = "CLI OK 中文 ' $HOME $(exit 9)"
-            shell = "printf '%s\\n' " + shlex.quote(expected) + " > " + shlex.quote(str(output))
-            call("commands", "edit", command_id, "--command", shell)
-            assert call("commands", "run", command_id)["accepted"] is True
-            deadline = time.monotonic() + 10
-            while not output.exists() and time.monotonic() < deadline:
-                time.sleep(0.2)
-            assert output.read_text().strip() == expected, "Terminal must execute the exact saved command"
+        check_terminal(command_id)
         call("commands", "remove", "00000000-0000-0000-0000-000000000000", ok=False)
         if not state["awake"]["active"]:
             assert call("awake", "start", "--minutes", "1")["active"] is True
@@ -101,7 +116,7 @@ def main():
         old = call("status")
         call("restart")
         new = wait_for(lambda value: value.get("running") and value["pid"] != old["pid"])
-        assert new["version"] == "0.3.0"
+        assert new["version"] == VERSION
         assert new["settings"] == settings
         assert all(item["id"] != command_id for item in call("commands", "list")["commands"])
         call("quit")

@@ -1,6 +1,30 @@
 # StarDash
 
-星盘：Mac 菜单栏状态面板与小悬浮窗口。当前为 0.3.0 本地体验版，使用 Swift、SwiftUI 和 AppKit，无第三方依赖。
+星盘让你从 Mac 屏幕顶部查看 CPU、内存、网速和电池状态，也能定时防休眠、一键打开终端运行常用命令。使用 Swift、SwiftUI 和 AppKit，无第三方运行时依赖。
+
+## 通过 Homebrew 安装
+
+[星盘 0.4.0](https://github.com/StarDreamTech/StarDash/releases/tag/v0.4.0) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
+
+> 本版使用临时签名（ad-hoc），没有 Developer ID 签名，**未经 Apple 公证**。macOS 可能阻止首次打开。已手动安装的用户请先退出并保留旧版备份，避免两个副本同时运行，不要强制覆盖。
+
+```sh
+brew install --cask stardreamtech/tap/stardash
+open -a StarDash
+```
+
+若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.4.0/StarDash-0.4.0-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.4.0/SHA256SUMS)。
+
+将指针移到屏幕顶部中央可展开灵动岛，移开收起。点击菜单栏的星形仪表盘可固定或解除固定。运行 `stardash show floating` 打开可拖动的悬浮窗口。
+
+有新版时，退出星盘后执行以下命令进行升级。
+
+```sh
+brew update
+brew upgrade --cask stardreamtech/tap/stardash
+```
+
+卸载前请先退出应用，再运行 `brew uninstall --cask stardreamtech/tap/stardash`。普通卸载保留本机偏好和快捷命令。
 
 ## 已实现
 
@@ -8,7 +32,7 @@
 - 菜单栏展开面板与可拖动悬浮窗口，共享数据和设置。
 - 精简／展开、窗口置顶、显示项目选择；保存窗口位置、显示方式及防休眠时长。
 - 15 分钟、30 分钟、1 小时、2 小时定时防休眠；显示倒计时，可随时结束，精简状态下也能结束。
-- 展示时每 2 秒采样，隐藏时每 10 秒采样；首次 CPU／网速采样等待增量。
+- 灵动岛运行期间每 2 秒采样；首次 CPU／网速采样等待增量。
 - 自定义命令快捷图标：设置名称、图标和命令，点击后打开系统终端执行；右键编辑或删除，重启保留。
 - macOS 登录自启动开关、手动检查更新、通过 Homebrew 更新并重启、单独重启。
 - `stardash` CLI：读取状态和指标、切换面板、控制设置与防休眠、管理和运行命令、自启与更新；提供 JSON 输出。
@@ -25,7 +49,7 @@
 open build/StarDash.app
 ```
 
-脚本构建 release、组装应用、进行本地临时签名并运行自检。首次运行从菜单栏的闪光图标打开面板；右上角可切换为悬浮窗口，底部“更多”提供自启、更新、重启和退出。也可在未运行时直接打开悬浮窗口：
+脚本构建 release、组装应用、进行本地临时签名并运行自检。面板底部的“更多”提供自启、更新、重启和退出。也可在未运行时直接打开悬浮窗口：
 
 ```sh
 open build/StarDash.app --args --show-window
@@ -39,7 +63,7 @@ open build/StarDash.app --args --show-window
 
 “检查更新”查询官方 GitHub Release。“通过 Homebrew 更新并重启”只适用于官方 Cask 安装到 `/Applications/StarDash.app` 或 `~/Applications/StarDash.app` 的应用：检查安装来源、执行 Homebrew 更新与升级、检查新版本，然后重启。升级失败时保留当前进程并显示原因；日志保存在 `~/Library/Logs/StarDash/update.log`。重启会结束当前防休眠任务。
 
-**截至 2026-11-19，StarDash 尚无 GitHub Release，官方 Homebrew 源也没有 `stardash`。当前检查更新会如实显示未发布，不能宣称已能在线升级。** 打包脚本可以生成 ZIP、SHA256 和真实 Cask 文件，但不会自行发布。发布步骤见 [发布说明](docs/releasing.md)。
+手动安装的副本需自行下载新版或迁移到 Homebrew。打包和发布步骤见 [发布说明](docs/releasing.md)。
 
 ## CLI 与 AI Skill
 
@@ -55,7 +79,7 @@ stardash awake start --minutes 30
 stardash awake stop
 ```
 
-安装脚本只链接到 `~/.local/bin/stardash`，不会覆盖已有的其他文件；该目录需要在 PATH 中。包内入口放在 Resources，避免 macOS 不区分大小写导致 `stardash` 覆盖 `StarDash` 主程序。Homebrew 正式发布后，Cask 将自动提供同名命令。
+安装脚本只链接到 `~/.local/bin/stardash`，不会覆盖已有的其他文件；该目录需要在 PATH 中。包内入口放在 Resources，避免 macOS 不区分大小写导致 `stardash` 覆盖 `StarDash` 主程序。通过 Homebrew 安装时无需运行此脚本。若曾手动链接，可用 `which -a stardash` 检查当前命令指向的副本。
 
 AI 调用说明随软件放在 `Contents/Resources/skills/stardash/SKILL.md`，仓库源文件见 [StarDash Skill](skills/stardash/SKILL.md)。安装到当前用户的 AI 工具：
 
@@ -70,13 +94,15 @@ Codex 使用 `$CODEX_HOME/skills/stardash`，未设置时使用 `~/.codex/skills
 
 在面板“命令快捷方式”右侧点击加号，输入名称、选择图标、填写命令后保存。保存只创建图标；点击图标时才打开系统终端执行，输出与交互都留在终端。右键图标可编辑或删除，删除前会确认。精简模式也保留命令图标。
 
-命令使用登录、交互式 zsh，读取用户的 zsh 环境，默认从个人主目录执行。需要指定项目目录时，把 `cd` 写在命令中，例如：
+每次点击会新开一个 macOS 终端窗口，把命令原文交给当前配置的交互式 Shell 直接执行。命令正常结束后可在同一窗口继续输入。Shell 和起始目录由终端设置决定。要固定项目目录，可以在命令中使用 `cd`。
 
 ```sh
 cd ~/git_pro/StarDash && swift build
 ```
 
-支持管道、引号、中文和多行输入。每次点击都是一次独立执行；命令是否成功以终端输出为准。命令原文保存在本机 UserDefaults，执行时生成仅本人可读写执行的临时脚本，脚本开始运行后自行删除；终端启动失败时也会清理并在面板显示错误。保存、恢复配置和启动星盘不会执行命令。
+支持管道、引号、中文和多行输入。星盘通过终端的 `do script` 发送命令，不生成临时脚本，也不追加 `exit`。命令保存在本机 UserDefaults，运行时可能进入 Shell 历史。请勿写入密钥。保存、恢复配置和启动星盘不会执行命令。
+
+首次运行时，请允许星盘控制“终端”。若此前拒绝，可在“系统设置 → 隐私与安全性 → 自动化”中开启。发送失败时面板会显示错误，命令的执行结果请在终端查看。
 
 ## 验证
 
@@ -87,7 +113,7 @@ build/StarDash.app/Contents/MacOS/StarDash --diagnostics
 python3 scripts/test-cli.py
 ```
 
-- `--self-test`：原有 16 项指标检查，加上命令校验、保存／编辑／删除／恢复、损坏数据保护、脚本权限、真实 zsh 转义执行、退出码及临时清理检查。
+- `--self-test`：原有 16 项指标检查，加上命令校验、保存／编辑／删除／恢复、损坏数据保护、终端新窗口事件、命令原文、授权提示、灵动岛和应用图标检查。
 - `--power-test`：短时创建实际防休眠任务，检查系统超时、到期和手动清理；结束后释放。
 - `--diagnostics`：输出一次真实采集的 JSON，不打开界面。
 - `scripts/test-cli.py`：验证包内／符号链接入口、JSON 与错误、真实应用通信、设置、命令增改删、防休眠、更新查询、Skill 安装保护和重启退出；恢复测试设置并删除测试条目。
@@ -97,10 +123,10 @@ python3 scripts/test-cli.py
 ## 当前限制
 
 - 仅在 Apple Silicon、macOS 27.2.1 上构建和实测；最低 macOS 13 是项目声明，其他系统版本与 Intel 尚未验证。本次 ZIP 仅含 arm64 应用。
-- 本地临时签名（ad-hoc），尚未进行 Apple 开发者签名或公证，下载后可能被系统拦截；正式分发前仍需完成签名与公证。
+- 本地临时签名（ad-hoc），尚未进行 Apple 开发者签名或公证，下载后可能被系统拦截。
 - 内存为扣除可回收缓存后的估算，可能与活动监视器不同；网速合计活动的 `en` 以太网／Wi-Fi 接口，不重复累计 VPN 虚拟接口。
 - 防休眠仅阻止空闲导致的系统睡眠，允许屏幕熄灭；不改变合盖、手动睡眠或系统电量保护行为。
-- 在线升级依赖尚待发布的 Release 和 Homebrew Cask；当前仅完成升级路径及检查／错误处理，未做真实版本间升级。后台自动下载更新尚未实现。
+- 首个 Homebrew 版本尚未验证跨版本升级。后台自动下载更新尚未实现。
 - 图标收纳、全局快捷键、多主题、趋势图和其他系统控制尚未实现。未运行或接入旧收纳原型。
 - 多屏、全屏应用及长时间资源占用尚未专项验证。
 
