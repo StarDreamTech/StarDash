@@ -31,6 +31,7 @@ struct DashboardView: View {
                     Text("电脑状态，一眼即知").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
+                UpdateNotice(lifecycle: model.lifecycle)
                 if floating && !island {
                     Button { model.pinned.toggle(); setPinned() } label: {
                         Image(systemName: model.pinned ? "pin.fill" : "pin")
@@ -133,6 +134,27 @@ struct DashboardView: View {
     }
 }
 
+private struct UpdateNotice: View {
+    @ObservedObject var lifecycle: AppLifecycle
+
+    var body: some View {
+        if let version = lifecycle.availableVersion {
+            Button {
+                do { try lifecycle.updateAndRestart() } catch { lifecycle.showError(error) }
+            } label: {
+                HStack(spacing: 5) {
+                    Circle().fill(.red).frame(width: 6, height: 6)
+                    Text("更新到 \(version)").font(.caption.weight(.medium))
+                }
+                .padding(.horizontal, 9).padding(.vertical, 5)
+                .background(Color.indigo.opacity(0.1), in: Capsule())
+            }
+            .help("通过 Homebrew 更新并重启星盘，当前防休眠任务将结束")
+            .disabled(lifecycle.busy)
+        }
+    }
+}
+
 private struct LifecycleMenu: View {
     @ObservedObject var lifecycle: AppLifecycle
     let quit: () -> Void
@@ -144,6 +166,9 @@ private struct LifecycleMenu: View {
         if lifecycle.loginStatus == "requires_approval" {
             Button("在系统设置中允许自启动") { SMAppService.openSystemSettingsLoginItems() }
         }
+        Divider()
+        Toggle("自动检查更新", isOn: Binding(get: { lifecycle.automaticChecks },
+                                           set: { lifecycle.setAutomaticChecks($0) }))
         Button("检查更新") {
             do { try lifecycle.checkForUpdates() } catch { lifecycle.showError(error) }
         }.disabled(lifecycle.busy)

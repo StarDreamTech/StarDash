@@ -45,6 +45,8 @@ Login startup uses the macOS login item service. `requires_approval` means the u
 
 ## Check asynchronous results
 
+From 0.4.1, the app checks for updates on launch and every 24 hours by default. A failed check retries after one hour. Inspect `status` for `update.automatic`, `update.last_check` and `update.next_check`. Automatic checks never install or restart the app.
+
 `update check`, `update install`, `restart` and `quit` return `accepted` before completion. Poll `status` at reasonable intervals. For update checks, wait for `update.state` to leave `checking`: `current`, `available`, `unpublished`, or `failed`. `unpublished` means no GitHub Release exists. A network error is not proof that the installed version is current.
 
 `update install` runs Homebrew update/upgrade for `stardreamtech/tap/stardash`, then restarts only after success. It requires the official cask installation in `/Applications` or `~/Applications`. The app reports failures in `update.message` and writes a private log at `update.log_path`; do not bypass Homebrew checksum, Gatekeeper, signing, or permission failures. Update/restart ends any active keep-awake task. Confirm the restarted app has a new `pid` and the intended `version` before claiming it updated. If the public release or cask is absent, say publishing is still required.

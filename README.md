@@ -4,7 +4,7 @@
 
 ## 通过 Homebrew 安装
 
-[星盘 0.4.0](https://github.com/StarDreamTech/StarDash/releases/tag/v0.4.0) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
+[星盘 0.4.1](https://github.com/StarDreamTech/StarDash/releases/tag/v0.4.1) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
 
 > 本版使用临时签名（ad-hoc），没有 Developer ID 签名，**未经 Apple 公证**。macOS 可能阻止首次打开。已手动安装的用户请先退出并保留旧版备份，避免两个副本同时运行，不要强制覆盖。
 
@@ -13,7 +13,7 @@ brew install --cask stardreamtech/tap/stardash
 open -a StarDash
 ```
 
-若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.4.0/StarDash-0.4.0-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.4.0/SHA256SUMS)。
+若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.4.1/StarDash-0.4.1-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.4.1/SHA256SUMS)。
 
 将指针移到屏幕顶部中央可展开灵动岛，移开收起。点击菜单栏的星形仪表盘可固定或解除固定。运行 `stardash show floating` 打开可拖动的悬浮窗口。
 
@@ -34,7 +34,7 @@ brew upgrade --cask stardreamtech/tap/stardash
 - 15 分钟、30 分钟、1 小时、2 小时定时防休眠；显示倒计时，可随时结束，精简状态下也能结束。
 - 灵动岛运行期间每 2 秒采样；首次 CPU／网速采样等待增量。
 - 自定义命令快捷图标：设置名称、图标和命令，点击后打开系统终端执行；右键编辑或删除，重启保留。
-- macOS 登录自启动开关、手动检查更新、通过 Homebrew 更新并重启、单独重启。
+- macOS 登录自启动开关、自动和手动检查更新、通过 Homebrew 更新并重启、单独重启。
 - `stardash` CLI：读取状态和指标、切换面板、控制设置与防休眠、管理和运行命令、自启与更新；提供 JSON 输出。
 - 随应用打包的 AI Skill，可安装到 Codex 或 Claude 的技能目录。
 
@@ -61,7 +61,11 @@ open build/StarDash.app --args --show-window
 
 “更多 → 开机自启动”使用 macOS 登录项服务，默认关闭。系统要求审批时，在“系统设置 → 通用 → 登录项”中允许星盘；只有服务状态为 `enabled` 才算开启。此处“开机”指用户登录后启动，不是在登录前运行。
 
-“检查更新”查询官方 GitHub Release。“通过 Homebrew 更新并重启”只适用于官方 Cask 安装到 `/Applications/StarDash.app` 或 `~/Applications/StarDash.app` 的应用：检查安装来源、执行 Homebrew 更新与升级、检查新版本，然后重启。升级失败时保留当前进程并显示原因；日志保存在 `~/Library/Logs/StarDash/update.log`。重启会结束当前防休眠任务。
+“更多 → 自动检查更新”默认开启。星盘启动时检查一次，运行期间每 24 小时检查一次。GitHub API 限流时，星盘会查询项目的公开发布页。检查失败后会在一小时后重试。关闭自动检查后，仍可点击“检查更新”。
+
+发现新版时，收起的灵动岛会出现红点，展开后可在标题旁看到“更新到 v…”按钮。自动检查只获取版本信息。点击更新按钮才会执行 Homebrew 升级并重启。
+
+“通过 Homebrew 更新并重启”只适用于官方 Cask 安装到 `/Applications/StarDash.app` 或 `~/Applications/StarDash.app` 的应用：检查安装来源、执行 Homebrew 更新与升级、检查新版本，然后重启。升级失败时保留当前进程并显示原因；日志保存在 `~/Library/Logs/StarDash/update.log`。重启会结束当前防休眠任务。
 
 手动安装的副本需自行下载新版或迁移到 Homebrew。打包和发布步骤见 [发布说明](docs/releasing.md)。
 
@@ -126,7 +130,7 @@ python3 scripts/test-cli.py
 - 本地临时签名（ad-hoc），尚未进行 Apple 开发者签名或公证，下载后可能被系统拦截。
 - 内存为扣除可回收缓存后的估算，可能与活动监视器不同；网速合计活动的 `en` 以太网／Wi-Fi 接口，不重复累计 VPN 虚拟接口。
 - 防休眠仅阻止空闲导致的系统睡眠，允许屏幕熄灭；不改变合盖、手动睡眠或系统电量保护行为。
-- 首个 Homebrew 版本尚未验证跨版本升级。后台自动下载更新尚未实现。
+- 后台自动下载更新尚未实现。
 - 图标收纳、全局快捷键、多主题、趋势图和其他系统控制尚未实现。未运行或接入旧收纳原型。
 - 多屏、全屏应用及长时间资源占用尚未专项验证。
 

@@ -75,18 +75,46 @@ enum HomebrewUpdate {
 }
 
 final class AppLifecycle: ObservableObject {
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.0" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.1" }
     @Published private(set) var loginStatus = "disabled"
     @Published private(set) var updateState = "idle"
     @Published private(set) var latestVersion: String?
     @Published private(set) var message: String?
-    @Published private(set) var busy = false
+    @Published private(set) var automaticChecks: Bool
+    @Published private(set) var availableVersion: String?
+    private(set) var lastCheck: Date?
+    private(set) var checkError: String?
+    private var updateTimer: Timer?
+    private var checkTask: Task<Void, Never>?
+    private var manualCheck = false
+    private let defaults: UserDefaults
+    private let lookup: () async throws -> PublishedRelease?
+
+    var nextCheck: Date? { updateTimer?.fireDate }
+    var busy: Bool { updateState == "installing" || updateState == "restarting" }
+
+    var updateStatus: [String: Any] {
+        let dateFormat = ISO8601DateFormatter()
+        return ["state": updateState, "latest_version": latestVersion as Any? ?? NSNull(),
+                "automatic": automaticChecks,
+                "last_check": lastCheck.map(dateFormat.string(from:)) as Any? ?? NSNull(),
+                "next_check": nextCheck.map(dateFormat.string(from:)) as Any? ?? NSNull(),
+                "message": (updateState == "failed" ? checkError ?? message : message) as Any? ?? NSNull(),
+                "log_path": logURL.path]
+    }
+
     var logURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Logs/StarDash/update.log")
     }
 
-    init() { refreshLoginStatus() }
+    init(defaults: UserDefaults = .standard,
+         lookup: @escaping () async throws -> PublishedRelease? = { try await UpdateChecker.latest() }) {
+        self.defaults = defaults
+        self.lookup = lookup
+        automaticChecks = defaults.object(forKey: "automaticUpdateChecks") as? Bool ?? true
+        refreshLoginStatus()
+    }
 
     func refreshLoginStatus() {
         switch SMAppService.mainApp.status {
@@ -113,43 +141,93 @@ final class AppLifecycle: ObservableObject {
 
     func showError(_ error: Error) { message = error.localizedDescription }
 
+    func setAutomaticChecks(_ enabled: Bool) {
+        guard enabled != automaticChecks else { return }
+        automaticChecks = enabled
+        defaults.set(enabled, forKey: "automaticUpdateChecks")
+        if enabled {
+            startAutomaticChecks()
+        } else {
+            updateTimer?.invalidate()
+            updateTimer = nil
+            if !manualCheck { cancelCheck() }
+        }
+    }
+
+    func startAutomaticChecks() {
+        guard automaticChecks, !busy, checkTask == nil else { return }
+        beginCheck(manual: false)
+    }
+
+    func scheduleCheck(after delay: TimeInterval) {
+        updateTimer?.invalidate()
+        guard automaticChecks else { return }
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            self?.startAutomaticChecks()
+        }
+        timer.tolerance = min(delay * 0.05, 300)
+        updateTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    func stopUpdateChecks() {
+        updateTimer?.invalidate()
+        updateTimer = nil
+        cancelCheck()
+    }
+
+    private func cancelCheck() {
+        checkTask?.cancel()
+        checkTask = nil
+        if updateState == "checking" {
+            updateState = availableVersion != nil ? "available" : "idle"
+            if manualCheck { message = nil }
+        }
+    }
+
     func checkForUpdates() throws {
-        guard !busy else { throw dashError("正在检查或安装更新，请稍后再试。") }
-        busy = true
+        guard !busy else { throw dashError("正在安装更新，请稍后再试。") }
+        beginCheck(manual: true)
+    }
+
+    private func beginCheck(manual: Bool) {
+        // A manual request during a background check shares its result.
+        if manual {
+            manualCheck = true
+            message = "正在检查更新…"
+        } else if manualCheck && (updateState == "current" || updateState == "unpublished" || message == checkError) {
+            message = nil
+        }
+        guard checkTask == nil else { return }
+        updateTimer?.invalidate()
+        updateTimer = nil
+        manualCheck = manual
+        checkError = nil
         updateState = "checking"
-        message = "正在检查更新…"
-        var request = URLRequest(url: URL(string: "https://api.github.com/repos/StarDreamTech/StarDash/releases/latest")!)
-        request.timeoutInterval = 25
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("StarDash/\(Self.version)", forHTTPHeaderField: "User-Agent")
-        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
-            let result: Result<PublishedRelease?, Error> = Result {
-                if let error { throw error }
-                guard let http = response as? HTTPURLResponse else { throw dashError("更新服务没有返回有效响应。") }
-                if http.statusCode == 404 { return nil }
-                guard http.statusCode == 200, let data else { throw dashError("更新检查失败（HTTP \(http.statusCode)）。") }
-                return try JSONDecoder().decode(PublishedRelease.self, from: data)
-            }
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.busy = false
-                do {
-                    if let release = try result.get() {
-                        let available = try release.newer(than: Self.version)
-                        self.latestVersion = release.tag_name
-                        self.updateState = available ? "available" : "current"
-                        self.message = available ? "发现 \(release.tag_name)，可通过 Homebrew 更新并重启。" : "当前已是最新版本。"
-                    } else {
-                        self.latestVersion = nil
-                        self.updateState = "unpublished"
-                        self.message = "尚未发布正式版本，暂时无法在线更新。"
-                    }
-                } catch {
-                    self.updateState = "failed"
-                    self.showError(error)
+        checkTask = Task { @MainActor [weak self, lookup] in
+            let result: Result<PublishedRelease?, Error>
+            do { result = .success(try await lookup()) }
+            catch { result = .failure(error) }
+            guard !Task.isCancelled, let self else { return }
+            self.checkTask = nil
+            self.lastCheck = Date()
+            do {
+                let release = try result.get()
+                let newer = try release?.newer(than: Self.version) ?? false
+                self.latestVersion = release?.tag_name
+                self.availableVersion = newer ? self.latestVersion : nil
+                self.updateState = release == nil ? "unpublished" : (newer ? "available" : "current")
+                if self.manualCheck {
+                    self.message = release == nil ? "尚未发布正式版本。" : (newer ? nil : "当前已是最新版本。")
                 }
+                self.scheduleCheck(after: UpdateChecker.daily)
+            } catch {
+                self.updateState = "failed"
+                self.checkError = error.localizedDescription
+                if self.manualCheck { self.showError(error) }
+                self.scheduleCheck(after: UpdateChecker.retry)
             }
-        }.resume()
+        }
     }
 
     func updateAndRestart() throws {
@@ -166,7 +244,8 @@ final class AppLifecycle: ObservableObject {
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: logURL.path)
         let log = try FileHandle(forWritingTo: logURL)
         let originalVersion = Self.version
-        busy = true
+        stopUpdateChecks()
+        checkError = nil
         updateState = "installing"
         message = "正在通过 Homebrew 更新，完成后将自动重启…"
         DispatchQueue.global(qos: .utility).async { [weak self] in
@@ -185,7 +264,7 @@ final class AppLifecycle: ObservableObject {
             }
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.busy = false
+                self.updateState = "idle"
                 do {
                     let installed = try result.get()
                     if let latest = self.latestVersion, let published = ReleaseVersion(latest),
@@ -195,6 +274,7 @@ final class AppLifecycle: ObservableObject {
                     try self.restart()
                 } catch {
                     self.updateState = "failed"
+                    self.scheduleCheck(after: UpdateChecker.retry)
                     self.showError(error)
                 }
             }
@@ -214,6 +294,7 @@ final class AppLifecycle: ObservableObject {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try process.run()
+        stopUpdateChecks()
         updateState = "restarting"
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NSApp.terminate(nil) }
     }

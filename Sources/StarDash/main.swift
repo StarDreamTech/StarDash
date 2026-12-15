@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         model.setVisible(true)
         floating = UserDefaults.standard.bool(forKey: "preferFloating")
         if CommandLine.arguments.contains("--show-window") { showFloating() }
+        model.lifecycle.startAutomaticChecks()
     }
 
     private func settings() -> [String: Bool] {
@@ -63,8 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                     "command_message": model.commandMessage as Any? ?? NSNull(),
                     "awake": ["active": model.awake.isActive, "remaining_seconds": model.awake.remaining],
                     "startup": model.lifecycle.loginStatus,
-                    "update": ["state": model.lifecycle.updateState, "latest_version": model.lifecycle.latestVersion as Any? ?? NSNull(),
-                               "message": model.lifecycle.message as Any? ?? NSNull(), "log_path": model.lifecycle.logURL.path]]
+                    "update": model.lifecycle.updateStatus]
         case "show":
             if args.last == "floating" || (args.count == 1 && floating) { showFloating() }
             else {
@@ -130,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             try model.lifecycle.restart()
             return ["accepted": true, "state": "restarting"]
         case "quit":
-            guard !model.lifecycle.busy else { throw dashError("正在检查或安装更新，请稍后退出。") }
+            guard !model.lifecycle.busy else { throw dashError("正在安装更新或重启，请稍后退出。") }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { NSApp.terminate(nil) }
             return ["accepted": true, "state": "quitting"]
         default: throw dashError("未知命令。")
@@ -276,8 +276,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     func applicationWillBecomeActive(_ notification: Notification) { model.lifecycle.refreshLoginStatus() }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if model.lifecycle.busy {
-            model.lifecycle.showError(dashError("正在检查或安装更新，请稍后退出。"))
+        if model.lifecycle.updateState == "installing" {
+            model.lifecycle.showError(dashError("正在安装更新，请稍后退出。"))
             return .terminateCancel
         }
         return .terminateNow

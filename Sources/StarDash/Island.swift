@@ -114,6 +114,17 @@ final class IslandModel: ObservableObject {
     @Published var topInset: CGFloat = 0
 }
 
+private struct IslandUpdateDot: View {
+    @ObservedObject var lifecycle: AppLifecycle
+
+    var body: some View {
+        if let version = lifecycle.availableVersion {
+            Circle().fill(.red).frame(width: 6, height: 6)
+                .help("星盘 \(version) 可用，展开后可更新")
+        }
+    }
+}
+
 struct IslandChrome: View {
     @ObservedObject var island: IslandModel
     @ObservedObject var model: AppModel
@@ -151,6 +162,7 @@ struct IslandChrome: View {
         HStack(spacing: 6) {
             Image(nsImage: .starDashMark).renderingMode(.template).resizable().frame(width: 14, height: 14)
             Text(label).font(.system(size: 12, weight: .semibold, design: .rounded)).lineLimit(1)
+            IslandUpdateDot(lifecycle: model.lifecycle)
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

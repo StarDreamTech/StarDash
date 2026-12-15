@@ -43,6 +43,8 @@ stardash commands list
 
 ## 异步状态
 
+`status` 的 `update.automatic` 表示是否启用自动检查。应用启动后和运行期间每隔 24 小时检查一次，失败后在一小时后重试。`last_check` 是本次运行中最近一次检查结束时间，`next_check` 是下次计划检查时间，均为 ISO 8601 时间或 `null`。自动检查不会安装或重启应用。手动检查可复用正在进行的请求。
+
 更新查询、安装、重启和退出先返回 `accepted: true`。这表示已接收，不表示已完成。查询更新后调用 `status`，等待 `update.state` 从 `checking` 变为以下状态之一：
 
 - `current`：当前版本不低于正式发布版本。

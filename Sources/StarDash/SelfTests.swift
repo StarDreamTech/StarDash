@@ -32,8 +32,12 @@ enum SelfTests {
         let sampler = MetricsSampler()
         let first = sampler.sample()
         try check(first.cpuPercent == nil && first.network == nil, "首次采样必须等待增量")
-        Thread.sleep(forTimeInterval: 0.2)
-        let live = sampler.sample()
+        // A short sampling interval may return unchanged counters on a busy host.
+        var live = first
+        for _ in 0..<5 where live.cpuPercent == nil {
+            Thread.sleep(forTimeInterval: 0.2)
+            live = sampler.sample()
+        }
         try check(live.cpuPercent.map { (0...100).contains($0) } == true, "本机 CPU 采集失败")
         try check(live.memory.map { $0.used > 0 && $0.used <= $0.total } == true, "本机内存采集失败")
         try check(live.network.map { $0.download >= 0 && $0.upload >= 0 } == true, "本机网络采集失败")
@@ -44,6 +48,7 @@ enum SelfTests {
         print("PASS: 16 项计算、异常边界及本机采集检查")
         try commands()
         try cli()
+        try updates()
         try island()
         if Bundle.main.bundleURL.pathExtension == "app" {
             try check(NSImage(named: "AppIcon")?.isValid == true, "应用图标未打包")
@@ -53,6 +58,58 @@ enum SelfTests {
                       "应用缺少终端自动化用途说明")
             print("PASS: 应用图标、菜单栏模板和自动化用途说明")
         }
+    }
+
+    private static func updates() throws {
+        let suite = "StarDash.UpdateTest.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var checks = 0
+        let lifecycle = AppLifecycle(defaults: defaults) {
+            checks += 1
+            switch checks {
+            case 1:
+                return try await UpdateChecker.latest { request in
+                    let api = request.url?.host == "api.github.com"
+                    let page = URL(string: "https://github.com/StarDreamTech/StarDash/releases/tag/v99.0.0")!
+                    return (Data(), HTTPURLResponse(url: api ? request.url! : page,
+                                                    statusCode: api ? 403 : 200, httpVersion: nil, headerFields: nil)!)
+                }
+            case 2: throw URLError(.notConnectedToInternet)
+            default: return PublishedRelease(tag_name: AppLifecycle.version, draft: false, prerelease: false)
+            }
+        }
+        defer { lifecycle.stopUpdateChecks() }
+        func waitFor(_ state: String) throws {
+            let limit = Date().addingTimeInterval(3)
+            while lifecycle.updateState != state && Date() < limit {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+            }
+            try check(lifecycle.updateState == state, "更新检查未进入 \(state)")
+        }
+        lifecycle.startAutomaticChecks()
+        lifecycle.startAutomaticChecks()
+        try check(!lifecycle.busy && lifecycle.message == nil, "后台检查应保持静默，允许退出")
+        try waitFor("available")
+        try check(checks == 1 && lifecycle.availableVersion == "v99.0.0", "限流时应从官方发布页识别新版")
+        try check(abs((lifecycle.nextCheck?.timeIntervalSinceNow ?? 0) - 86400) < 5, "下次自动检查应为一天后")
+        lifecycle.scheduleCheck(after: 0.05)
+        try waitFor("failed")
+        try check(lifecycle.availableVersion != nil && lifecycle.message == nil, "断网应静默保留已发现的新版")
+        try check(abs((lifecycle.nextCheck?.timeIntervalSinceNow ?? 0) - 3600) < 5, "断网应在一小时后重试")
+        lifecycle.setAutomaticChecks(false)
+        try check(!AppLifecycle(defaults: defaults).automaticChecks && lifecycle.nextCheck == nil, "关闭应持久化并取消定时器")
+        try lifecycle.checkForUpdates()
+        try waitFor("current")
+        try check(lifecycle.availableVersion == nil && lifecycle.message != nil && lifecycle.nextCheck == nil,
+                  "关闭自动检查时仍应允许手动检查")
+        lifecycle.setAutomaticChecks(true)
+        try lifecycle.checkForUpdates()
+        try waitFor("current")
+        try check(checks == 4 && lifecycle.nextCheck != nil, "同时触发的检查应合并并恢复计划")
+        lifecycle.stopUpdateChecks()
+        try check(lifecycle.nextCheck == nil, "退出后不能继续调度检查")
+        print("PASS: 启动与定时检查、限流回退、静默重试、手动检查合并、开关持久化和停止")
     }
 
     private static func island() throws {

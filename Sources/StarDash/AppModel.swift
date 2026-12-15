@@ -13,7 +13,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var commands: [CommandShortcut]
     @Published private(set) var commandMessage: String?
     let awake = KeepAwake()
-    let lifecycle = AppLifecycle()
+    let lifecycle: AppLifecycle
     private let defaults: UserDefaults
     private let sampler = MetricsSampler()
     private let queue = DispatchQueue(label: "StarDash.metrics", qos: .utility)
@@ -23,6 +23,7 @@ final class AppModel: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        lifecycle = AppLifecycle(defaults: defaults)
         defaults.register(defaults: ["compact": false, "pinned": false, "showCPU": true,
                                      "showMemory": true, "showNetwork": true, "showBattery": true, "minutes": 30])
         compact = defaults.bool(forKey: "compact")
@@ -98,6 +99,7 @@ final class AppModel: ObservableObject {
     }
 
     func shutdown() {
+        lifecycle.stopUpdateChecks()
         timer?.invalidate()
         awake.stop()
     }
