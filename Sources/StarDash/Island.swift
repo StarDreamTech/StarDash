@@ -23,7 +23,15 @@ struct IslandPointer: Equatable {
         return .expand
     }
 
-    mutating func update(inside: Bool, now: Date, holdOpen: Bool) -> Change {
+    mutating func update(inside: Bool, now: Date, holdOpen: Bool, editingCommand: Bool = false) -> Change {
+        // Editing takes precedence over hover, menus and pinning without losing the pin.
+        if editingCommand {
+            insideSince = nil
+            outsideSince = nil
+            guard expanded else { return .none }
+            expanded = false
+            return .collapse
+        }
         if pinned || holdOpen {
             insideSince = nil
             outsideSince = nil
@@ -157,6 +165,7 @@ final class IslandController: NSObject {
     private let model: AppModel
     private let makeDashboard: () -> DashboardView
     private var panel: NSPanel?
+    private weak var commandEditor: NSWindow?
     private var host: NSHostingController<IslandChrome>?
     private var probe: NSHostingView<DashboardView>?
     private var timer: Timer?
@@ -219,7 +228,13 @@ final class IslandController: NSObject {
         observers.removeAll()
     }
 
+    func setCommandEditor(_ window: NSWindow?) {
+        commandEditor = window
+        tick()
+    }
+
     func togglePinned() {
+        guard commandEditor == nil else { return }
         let change = pointer.setPinned(!pointer.pinned)
         if change == .expand { apply(expanded: true, animated: true) }
         else if !pointer.pinned { tick() }
@@ -261,14 +276,20 @@ final class IslandController: NSObject {
         if frames != lastFrames {
             apply(expanded: pointer.expanded, animated: false)
         }
-        if !panel.isVisible { panel.orderFrontRegardless() }
         let mouse = NSEvent.mouseLocation
         let inside = (pointer.expanded ? frames.hitExpanded : frames.hitCollapsed).contains(mouse)
         let hold = trackingMenus > 0 || NSApp.modalWindow != nil
-        switch pointer.update(inside: inside, now: Date(), holdOpen: hold) {
+        let editing = commandEditor != nil
+        switch pointer.update(inside: inside, now: Date(), holdOpen: hold, editingCommand: editing) {
         case .expand: apply(expanded: true, animated: true)
-        case .collapse: apply(expanded: false, animated: true)
+        case .collapse: apply(expanded: false, animated: !editing)
         case .none: break
+        }
+        // Keep live readings unless even the collapsed panel would obscure the editor.
+        if let commandEditor, frames.collapsed.intersects(commandEditor.frame) {
+            if panel.isVisible { panel.orderOut(nil) }
+        } else if !panel.isVisible {
+            panel.orderFrontRegardless()
         }
     }
 

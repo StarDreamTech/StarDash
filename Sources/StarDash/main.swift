@@ -150,21 +150,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     private func showCommandEditor(_ command: CommandShortcut?) {
         popover.performClose(nil)
-        if commandEditor == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 430, height: 420),
-                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            window.center()
-            commandEditor = window
-        }
-        guard let window = commandEditor else { return }
+        if focusCommandEditor() { return }
+
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 430, height: 420),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         window.title = command == nil ? "星盘 · 添加命令" : "星盘 · 编辑命令"
-        window.contentViewController = NSHostingController(rootView: CommandEditorView(model: model, original: command) {
-            window.orderOut(nil)
-        })
-        window.setContentSize(window.contentViewController!.view.fittingSize)
+        let editor = CommandEditorView(model: model, original: command) { [weak window] in
+            window?.close()
+        }
+        let host = NSHostingController(rootView: editor)
+        window.contentViewController = host
+        window.setContentSize(host.view.fittingSize)
+        // Hosting the SwiftUI form can change the frame. Position it only after sizing.
+        let mouse = NSEvent.mouseLocation
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main {
+            let visible = screen.visibleFrame
+            window.setFrameOrigin(NSPoint(x: visible.midX - window.frame.width / 2,
+                                          y: visible.midY - window.frame.height / 2))
+        }
+        if let panel, panel.isVisible && panel.level == .floating {
+            window.level = .floating
+        }
+        commandEditor = window
+        island?.setCommandEditor(window)
+        focusCommandEditor()
+    }
+
+    @discardableResult
+    private func focusCommandEditor() -> Bool {
+        guard let commandEditor else { return false }
         NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        commandEditor.makeKeyAndOrderFront(nil)
+        return true
     }
 
     private func createMenu() {
@@ -178,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     @objc private func togglePanel() {
-        island?.togglePinned()
+        if !focusCommandEditor() { island?.togglePinned() }
     }
 
     private func showPopover() {
@@ -257,9 +277,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard sender === panel else { return true }
         sender.orderOut(nil)
         model.setVisible(true)
         return false
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === commandEditor else { return }
+        commandEditor = nil
+        island?.setCommandEditor(nil)
     }
 
     func popoverDidShow(_ notification: Notification) { model.setVisible(true) }
@@ -270,7 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if island?.status["expanded"] != true { island?.togglePinned() }
+        if !focusCommandEditor(), island?.status["expanded"] != true { island?.togglePinned() }
         return true
     }
 

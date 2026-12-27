@@ -4,7 +4,7 @@
 
 ## 通过 Homebrew 安装
 
-[星盘 0.5.1](https://github.com/StarDreamTech/StarDash/releases/tag/v0.5.1) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
+[星盘 0.5.2](https://github.com/StarDreamTech/StarDash/releases/tag/v0.5.2) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
 
 > 本版使用临时签名（ad-hoc），没有 Developer ID 签名，**未经 Apple 公证**。macOS 可能阻止首次打开。已手动安装的用户请先退出并保留旧版备份，避免两个副本同时运行，不要强制覆盖。
 
@@ -13,7 +13,7 @@ brew install --cask stardreamtech/tap/stardash
 open -a StarDash
 ```
 
-若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.5.1/StarDash-0.5.1-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.5.1/SHA256SUMS)。
+若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.5.2/StarDash-0.5.2-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.5.2/SHA256SUMS)。
 
 将指针移到屏幕顶部中央可展开灵动岛，移开收起。点击菜单栏的星形仪表盘可固定或解除固定。运行 `stardash show floating` 打开可拖动的悬浮窗口。
 
@@ -99,6 +99,8 @@ Codex 使用 `$CODEX_HOME/skills/stardash`，未设置时使用 `~/.codex/skills
 ## 命令快捷图标
 
 在面板“快捷命令”右侧点击加号，输入名称、选择图标、填写命令后保存。保存只创建图标；点击图标时才打开系统终端执行，输出与交互都留在终端。右键图标可编辑或删除，删除前会确认。精简模式也保留命令图标。
+
+添加或编辑命令时，窗口在指针所在屏幕居中，灵动岛暂停展开。若编辑窗口与收起的灵动岛重叠，灵动岛会暂时隐藏。保存、取消或关闭窗口后，恢复之前的固定或悬停状态。
 
 每次点击会新开一个 macOS 终端窗口，把命令原文交给当前配置的交互式 Shell 直接执行。命令正常结束后可在同一窗口继续输入。Shell 和起始目录由终端设置决定。要固定项目目录，可以在命令中使用 `cd`。
 

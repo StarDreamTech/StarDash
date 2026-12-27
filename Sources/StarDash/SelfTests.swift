@@ -179,12 +179,26 @@ enum SelfTests {
         try check(pointer.update(inside: false, now: start.addingTimeInterval(2.2), holdOpen: false) == .none, "菜单关掉后才开始计时")
         try check(pointer.update(inside: false, now: start.addingTimeInterval(2.53), holdOpen: false) == .collapse, "菜单关闭并且指针在外面应能收起")
 
+        _ = pointer.setPinned(true)
+        try check(pointer.update(inside: true, now: start, holdOpen: true, editingCommand: true) == .collapse,
+                  "打开命令编辑器应立即收起固定的灵动岛")
+        try check(pointer.update(inside: true, now: start.addingTimeInterval(3), holdOpen: true, editingCommand: true) == .none
+                  && !pointer.expanded && pointer.pinned, "编辑期间悬停或菜单跟踪不能抢回面板")
+        try check(pointer.update(inside: false, now: start.addingTimeInterval(4), holdOpen: false) == .expand,
+                  "退出命令编辑器应恢复固定")
+        _ = pointer.setPinned(false)
+        try check(pointer.update(inside: true, now: start.addingTimeInterval(5), holdOpen: false, editingCommand: true) == .collapse,
+                  "悬停展开后添加命令也应收起")
+        try check(pointer.update(inside: true, now: start.addingTimeInterval(6), holdOpen: false) == .none &&
+                  pointer.update(inside: true, now: start.addingTimeInterval(6.1), holdOpen: false) == .expand,
+                  "结束编辑后应正常恢复悬停计时")
+
         if let live = NSScreen.screens.first(where: { IslandLayout.notch(on: $0) != nil }),
            let liveNotch = IslandLayout.notch(on: live) {
             try check(abs(liveNotch.midX - live.frame.midX) < 2 && liveNotch.minY >= live.visibleFrame.maxY - 2,
                       "本机刘海应在内置屏顶部正中")
         }
-        print("PASS: 灵动岛位置、命中区域和指针展开收起")
+        print("PASS: 灵动岛位置、悬停、命令编辑期间收起和关闭后恢复固定")
     }
 
     private static func cli() throws {
