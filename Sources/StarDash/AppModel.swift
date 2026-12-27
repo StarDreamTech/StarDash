@@ -4,6 +4,7 @@ import Combine
 final class AppModel: ObservableObject {
     private(set) var networkHistory = NetworkHistory()
     @Published private(set) var snapshot = MetricsSnapshot()
+    @Published var theme: DashTheme { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
     @Published var compact: Bool { didSet { defaults.set(compact, forKey: "compact") } }
     @Published var pinned: Bool { didSet { defaults.set(pinned, forKey: "pinned") } }
     @Published var showCPU: Bool { didSet { defaults.set(showCPU, forKey: "showCPU") } }
@@ -28,6 +29,7 @@ final class AppModel: ObservableObject {
         lifecycle = AppLifecycle(defaults: defaults)
         defaults.register(defaults: ["compact": false, "pinned": false, "showCPU": true,
                                      "showMemory": true, "showStorage": true, "showNetwork": true, "showBattery": true, "minutes": 30])
+        theme = DashTheme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .system
         compact = defaults.bool(forKey: "compact")
         pinned = defaults.bool(forKey: "pinned")
         showCPU = defaults.bool(forKey: "showCPU")

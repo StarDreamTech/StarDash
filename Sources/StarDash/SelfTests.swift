@@ -203,12 +203,12 @@ enum SelfTests {
 
     private static func cli() throws {
         let id = UUID().uuidString
-        let valid = [["settings", "set", "showStorage", "false"], ["status"], ["show", "floating"], ["settings", "set", "compact", "true"],
+        let valid = DashTheme.allCases.map { ["settings", "set", "theme", $0.rawValue] } + [["settings", "set", "showStorage", "false"], ["status"], ["show", "floating"], ["settings", "set", "compact", "true"],
                      ["awake", "start", "--minutes", "1440"], ["startup", "enable"], ["update", "install"],
                      ["commands", "add", "--name", "--json", "--command", "printf '%s' '$HOME'\npwd"],
                      ["commands", "edit", id, "--command", "pwd"], ["commands", "run", id], ["commands", "remove", id]]
         for arguments in valid { try DashCLI.validate(arguments) }
-        let invalid = [[], ["status", "extra"], ["settings", "set", "minutes", "true"],
+        let invalid = [[], ["settings", "set", "theme", "true"], ["status", "extra"], ["settings", "set", "minutes", "true"],
                        ["settings", "set", "compact", "yes"], ["awake", "start", "--minutes", "0"],
                        ["awake", "start", "--minutes", "1441"], ["awake", "start", "--minutes", "nan"],
                        ["commands", "run", "not-a-uuid"], ["commands", "edit", id],
@@ -258,6 +258,11 @@ enum SelfTests {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = AppModel(defaults: defaults)
+        try check(model.theme == .system && model.theme.appearance == nil, "默认应跟随系统")
+        model.theme = .dark
+        try check(AppModel(defaults: defaults).theme == .dark, "外观选择应持久化")
+        defaults.set("obsolete", forKey: "theme")
+        try check(AppModel(defaults: defaults).theme == .system, "未知外观应回退到跟随系统")
         try check(model.showStorage, "存储应默认显示")
         model.showStorage = false
         try check(!AppModel(defaults: defaults).showStorage, "存储开关应保存")

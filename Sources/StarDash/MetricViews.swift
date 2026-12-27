@@ -2,11 +2,11 @@ import SwiftUI
 
 // The same colors identify a metric in both island sizes.
 enum MetricPalette {
-    static let cpu = Color(red: 0.36, green: 0.77, blue: 1)
-    static let memory = Color(red: 0.66, green: 0.56, blue: 1)
-    static let disk = Color(red: 1, green: 0.72, blue: 0.36)
-    static let download = Color(red: 0.25, green: 0.86, blue: 0.7)
-    static let upload = Color(red: 0.62, green: 0.64, blue: 1)
+    static let cpu = DashColor.pair(0x166AD8, 0x59C2FF)
+    static let memory = DashColor.pair(0x7948D3, 0xB099FF)
+    static let disk = DashColor.pair(0xC26B13, 0xFFB966)
+    static let download = DashColor.pair(0x007F68, 0x45DDB5)
+    static let upload = DashColor.pair(0x5359C6, 0xA0A6FF)
 }
 
 struct UsageBar: View {
@@ -16,7 +16,7 @@ struct UsageBar: View {
 
     var body: some View {
         GeometryReader { bounds in
-            Capsule().fill(Color.primary.opacity(0.13))
+            Capsule().fill(DashColor.track)
                 .overlay(alignment: .leading) {
                     if let fraction {
                         Capsule().fill(color)
@@ -67,8 +67,7 @@ struct IslandReadings: View {
         .font(.system(size: 10.5, weight: .semibold, design: .rounded))
         .monospacedDigit()
         .lineLimit(1)
-        .foregroundStyle(.white)
-        .environment(\.colorScheme, .dark)
+        .foregroundStyle(DashColor.ink)
         .accessibilityElement(children: .combine)
         .help("CPU 与启动磁盘已用比例 · ↓ 下载  ↑ 上传")
     }
@@ -110,7 +109,7 @@ struct BatteryStatus: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(reading.state).foregroundStyle(.secondary)
+            Text(reading.state).foregroundStyle(DashColor.muted)
             if let value = reading.percentage {
                 Text("\(value)%").fontWeight(.semibold).monospacedDigit()
                 HStack(spacing: 1) {
@@ -135,10 +134,8 @@ struct BatteryStatus: View {
 
 struct DashboardMetrics: View {
     @ObservedObject var model: AppModel
-    @Environment(\.colorScheme) private var scheme
     private var metrics: MetricsSnapshot { model.snapshot }
     private var hasUsage: Bool { model.showCPU || model.showMemory || model.showStorage }
-    private var dark: Bool { scheme == .dark }
 
     var body: some View {
         if hasUsage || model.showNetwork {
@@ -151,16 +148,16 @@ struct DashboardMetrics: View {
                         if model.showStorage || model.showMemory || (model.compact && model.showCPU) {
                             VStack(spacing: model.compact ? 8 : 15) {
                                 if model.showCPU && model.compact {
-                                    meter("CPU", "cpu", metrics.cpuPercent.map { $0 / 100 }, dark ? MetricPalette.cpu : .blue,
+                                    meter("CPU", "cpu", metrics.cpuPercent.map { $0 / 100 }, MetricPalette.cpu,
                                           "", metrics.errors["cpu"])
                                 }
                                 if model.showMemory {
-                                    meter("内存", "memorychip", metrics.memory?.fraction, dark ? MetricPalette.memory : .purple,
+                                    meter("内存", "memorychip", metrics.memory?.fraction, MetricPalette.memory,
                                           metrics.memory.map { "\(MetricText.bytes($0.used)) / \(MetricText.bytes($0.total))" },
                                           metrics.errors["memory"])
                                 }
                                 if model.showStorage {
-                                    meter("存储", "internaldrive", metrics.storage?.fraction, dark ? MetricPalette.disk : .orange,
+                                    meter("存储", "internaldrive", metrics.storage?.fraction, MetricPalette.disk,
                                           metrics.storage.map { "可用 \(MetricText.storage($0.available)) · 共 \(MetricText.storage($0.total))" },
                                           metrics.errors["storage"])
                                 }
@@ -179,10 +176,9 @@ struct DashboardMetrics: View {
             }
             .padding(model.compact ? 12 : 16)
             .frame(maxWidth: .infinity)
-            .background(Color.primary.opacity(dark ? 0.055 : 0.035), in: RoundedRectangle(cornerRadius: 17))
-            .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.primary.opacity(0.07)))
+            .dashCard(radius: 17)
         } else if !model.showBattery || metrics.battery.present == false {
-            Text("在“显示项目”中选择要查看的状态").font(.callout).foregroundStyle(.secondary)
+            Text("在“显示项目”中选择要查看的状态").font(.callout).foregroundStyle(DashColor.muted)
         }
     }
 
@@ -202,7 +198,7 @@ struct DashboardMetrics: View {
             if !model.compact {
                 UsageBar(fraction: fraction, color: color).frame(height: 5)
                 Text(detail ?? (error == nil ? "采集中" : "不可用"))
-                    .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
+                    .font(.system(size: 11)).monospacedDigit().foregroundStyle(DashColor.muted)
                     .lineLimit(1).minimumScaleFactor(0.85)
             }
         }
@@ -221,7 +217,7 @@ private struct CPUDial: View {
         let amount = min(max((percent ?? 0) / 100, 0), 1)
         ZStack {
             Circle().trim(from: 0, to: 0.76)
-                .stroke(.primary.opacity(0.12), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                .stroke(DashColor.track, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                 .rotationEffect(.degrees(133.2))
             if amount > 0 {
                 Circle().trim(from: 0, to: 0.76 * amount)
@@ -234,9 +230,9 @@ private struct CPUDial: View {
             VStack(spacing: 2) {
                 Text(percent.map { String(format: "%.0f%%", $0) } ?? "—")
                     .font(.system(size: 25, weight: .semibold, design: .rounded)).monospacedDigit()
-                Text("CPU").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                Label("CPU", systemImage: "cpu").font(.system(size: 11, weight: .semibold)).foregroundStyle(DashColor.muted)
             }
-            Image(systemName: "cpu").font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary).offset(y: 43)
+
         }
         .frame(width: 106, height: 106)
         .accessibilityElement(children: .combine)
@@ -249,11 +245,9 @@ private struct NetworkColumn: View {
     let snapshot: MetricsSnapshot
     let history: NetworkHistory
     let compact: Bool
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let color = scheme == .dark ? (download ? MetricPalette.download : MetricPalette.upload)
-                                    : (download ? Color(red: 0, green: 0.52, blue: 0.41) : .indigo)
+        let color = download ? MetricPalette.download : MetricPalette.upload
         let rate = download ? snapshot.network?.download : snapshot.network?.upload
         let title = download ? "下载" : "上传"
         let text = rate.map { MetricText.rate($0) } ?? (snapshot.errors["network"] == nil ? "采集中" : "不可用")
@@ -261,6 +255,10 @@ private struct NetworkColumn: View {
             HStack(spacing: 4) {
                 Image(systemName: download ? "arrow.down" : "arrow.up").fontWeight(.bold)
                 Text(title)
+                if !compact {
+                    Spacer()
+                    Text("60 秒").font(.system(size: 10)).foregroundStyle(DashColor.muted)
+                }
                 if compact { Spacer(minLength: 2); Text(text).foregroundStyle(.primary).monospacedDigit() }
             }
             .font(.system(size: 11, weight: .semibold)).foregroundStyle(color)

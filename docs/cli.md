@@ -1,4 +1,4 @@
-# 星盘 CLI 与 AI 调用
+# 星盘 macOS CLI 与 AI 调用
 
 `stardash` 与原生界面控制同一个应用实例，不复制一份设置或防休眠状态。CLI 通过当前用户会话内的本地消息端口通信，不开放网络端口。
 
@@ -19,6 +19,7 @@
 | `status` | 运行状态、PID、版本、已采集指标、设置、防休眠、自启和更新任务状态 |
 | `show [panel\|floating]` | 显示当前形态，或指定菜单栏面板／悬浮窗 |
 | `settings get` | 查看界面设置 |
+| `settings set theme system\|light\|dark` | 从 0.6.0 起，分别为跟随系统（默认）、浅色、深色。影响星盘所有窗口并保留到下次启动 |
 | `settings set KEY true\|false` | 修改 `compact`、`pinned`、`showCPU`、`showMemory`、`showStorage`、`showNetwork`、`showBattery` |
 | `awake start --minutes N` | 开启 1–1440 分钟防休眠；已有任务时拒绝覆盖 |
 | `awake stop` | 结束防休眠 |

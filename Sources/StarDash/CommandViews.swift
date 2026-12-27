@@ -5,12 +5,12 @@ private typealias ViewState<Value> = State<Value>
 
 private func shortcutTint(_ symbol: String) -> Color {
     switch symbol {
-    case "bolt.fill": return .orange
-    case "hammer.fill": return .purple
-    case "folder.fill": return .blue
-    case "network": return .teal
-    case "arrow.clockwise": return .mint
-    default: return .blue
+    case "bolt.fill": return MetricPalette.disk
+    case "hammer.fill": return MetricPalette.memory
+    case "folder.fill": return MetricPalette.cpu
+    case "network": return MetricPalette.upload
+    case "arrow.clockwise": return MetricPalette.download
+    default: return MetricPalette.cpu
     }
 }
 
@@ -19,8 +19,9 @@ private struct ShortcutStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(Color.primary.opacity(configuration.isPressed ? 0.16 : (hovered ? 0.11 : 0.055)),
-                        in: RoundedRectangle(cornerRadius: 10))
+            .background(DashColor.ink.opacity(configuration.isPressed ? 0.12 : (hovered ? 0.06 : 0)),
+                        in: RoundedRectangle(cornerRadius: 11))
+            .dashCard(radius: 11)
             .onHover { hovered = $0 }
     }
 }
@@ -40,7 +41,7 @@ struct CommandShortcutsView: View {
                 Button { edit(nil) } label: {
                     Image(systemName: "plus").font(.system(size: 12, weight: .semibold))
                         .frame(width: 22, height: 22)
-                        .background(.primary.opacity(0.08), in: Circle())
+                        .foregroundStyle(MetricPalette.cpu).background(MetricPalette.cpu.opacity(0.13), in: Circle())
                 }
                 .buttonStyle(.plain).help("添加命令").accessibilityLabel("添加命令")
             }
@@ -54,9 +55,11 @@ struct CommandShortcutsView: View {
                             Button { model.runCommand(command) } label: {
                                 HStack(spacing: 9) {
                                     Image(systemName: command.icon)
-                                        .font(.system(size: 15, weight: .medium))
+                                        .font(.system(size: 13, weight: .medium))
                                         .foregroundStyle(shortcutTint(command.icon))
-                                        .frame(width: 23)
+                                        .frame(width: 25, height: 25)
+                                        .background(shortcutTint(command.icon).opacity(0.12),
+                                                    in: RoundedRectangle(cornerRadius: 7))
                                     Text(command.name).font(.system(size: 12, weight: .medium))
                                         .lineLimit(1).minimumScaleFactor(0.85)
                                     Spacer(minLength: 0)
@@ -115,8 +118,21 @@ struct CommandEditorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(original == nil ? "添加命令快捷方式" : "编辑命令快捷方式").font(.headline)
-            TextField("名称，例如：启动项目", text: $name).accessibilityLabel("命令名称")
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(shortcutTint(icon)).frame(width: 38, height: 38)
+                    .background(shortcutTint(icon).opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                Text(original == nil ? "添加快捷命令" : "编辑快捷命令")
+                    .font(.system(size: 16, weight: .semibold))
+                Spacer()
+                ThemeSwitcher(selection: $model.theme)
+            }
+            VStack(alignment: .leading, spacing: 7) {
+                Text("名称").fontWeight(.medium)
+                TextField("例如：启动项目", text: $name)
+                    .textFieldStyle(.plain).accessibilityLabel("命令名称")
+                    .padding(11).dashCard(radius: 10)
+            }
             HStack(spacing: 10) {
                 Text("图标").font(.subheadline)
                 ForEach(CommandShortcut.icons, id: \.self) { symbol in
@@ -131,17 +147,18 @@ struct CommandEditorView: View {
                     .accessibilityAddTraits(icon == symbol ? .isSelected : [])
                 }
             }
-            Text("终端命令").font(.subheadline)
-            TextEditor(text: $command).font(.system(.body, design: .monospaced))
-                .frame(height: 130).padding(4)
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.3)))
-                .accessibilityLabel("终端命令")
-            Text("点击快捷方式会新开一个终端窗口，直接输入并运行命令。可用 cd 指定目录，支持多行。保存时不会执行。")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 7) {
+                Text("终端命令").fontWeight(.medium)
+                TextEditor(text: $command).font(.system(.body, design: .monospaced))
+                    .scrollContentBackground(.hidden).frame(height: 112).padding(9)
+                    .dashCard(radius: 10).accessibilityLabel("终端命令")
+                Text("保存时不执行。点击快捷命令后在新终端窗口运行，支持多行。")
+                    .font(.caption).foregroundStyle(DashColor.muted)
+            }
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
             HStack {
                 Spacer()
-                Button("取消", action: close).keyboardShortcut(.cancelAction)
+                Button("取消", action: close).buttonStyle(.plain).padding(.horizontal, 10).keyboardShortcut(.cancelAction)
                 Button("保存") {
                     do {
                         let shortcut = try CommandShortcut(id: original?.id ?? UUID(), name: name, command: command, icon: icon)
@@ -149,11 +166,13 @@ struct CommandEditorView: View {
                         close()
                     } catch { self.error = error.localizedDescription }
                 }
+                .buttonStyle(DashActionStyle())
                 .keyboardShortcut(.defaultAction)
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                           || command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(20).frame(width: 430).fixedSize(horizontal: true, vertical: true)
+        .foregroundStyle(DashColor.ink).background(DashColor.paper)
     }
 }

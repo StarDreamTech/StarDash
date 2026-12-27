@@ -69,6 +69,7 @@ enum DashCLI {
     stardash version | metrics | status
     stardash show [panel|floating]
     stardash settings get
+    stardash settings set theme <system|light|dark>
     stardash settings set <compact|pinned|showCPU|showMemory|showStorage|showNetwork|showBattery> <true|false>
     stardash awake start --minutes <1..1440> | awake stop
     stardash commands list
@@ -146,6 +147,8 @@ enum DashCLI {
         if [["status"], ["show"], ["show", "panel"], ["show", "floating"], ["settings", "get"],
             ["awake", "stop"], ["commands", "list"], ["startup", "status"], ["startup", "enable"],
             ["startup", "disable"], ["update", "check"], ["update", "install"], ["restart"], ["quit"]].contains(args) { return }
+        if args.count == 4, Array(args.prefix(3)) == ["settings", "set", "theme"],
+           DashTheme(rawValue: args[3]) != nil { return }
         if args.count == 4, args[0...1] == ["settings", "set"],
            settingKeys.contains(args[2]), ["true", "false"].contains(args[3]) { return }
         if args.count == 4, Array(args.prefix(3)) == ["awake", "start", "--minutes"],

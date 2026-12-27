@@ -53,16 +53,17 @@ struct DashboardView: View {
             AwakeView(awake: model.awake, minutes: $model.minutes, compact: model.compact)
             CommandShortcutsView(model: model, edit: editCommand)
             Divider()
-            HStack(spacing: 15) {
+            HStack(spacing: 10) {
+                ThemeSwitcher(selection: $model.theme)
+                Spacer(minLength: 2)
                 Menu {
                     Toggle("CPU", isOn: $model.showCPU)
                     Toggle("内存", isOn: $model.showMemory)
                     Toggle("存储空间", isOn: $model.showStorage)
                     Toggle("网速", isOn: $model.showNetwork)
                     Toggle("电池", isOn: $model.showBattery)
-                } label: { Label("显示项目", systemImage: "slider.horizontal.3") }
-                .menuStyle(.borderlessButton).fixedSize()
-                Spacer()
+                } label: { Label("显示", systemImage: "slider.horizontal.3") }
+                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("显示项目")
                 Button { model.compact.toggle() } label: {
                     Label(model.compact ? "展开" : "精简", systemImage: model.compact ? "chevron.down" : "chevron.up")
                 }
@@ -78,9 +79,8 @@ struct DashboardView: View {
         .padding(16)
         .frame(width: Self.width)
         .fixedSize(horizontal: true, vertical: true)
-        .background {
-            if !island { Rectangle().fill(.regularMaterial) }
-        }
+        .foregroundStyle(DashColor.ink)
+        .background(DashColor.paper)
         .onChange(of: model.compact) { _ in resize() }
         .onChange(of: model.showCPU) { _ in resize() }
         .onChange(of: model.showMemory) { _ in resize() }
@@ -167,7 +167,7 @@ private struct AwakeView: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 9) {
                     Image(systemName: awake.isActive ? "cup.and.saucer.fill" : "cup.and.saucer")
-                        .font(.system(size: 16)).foregroundStyle(awake.isActive ? Color.orange : .primary)
+                        .font(.system(size: 16)).foregroundStyle(awake.isActive ? MetricPalette.disk : MetricPalette.cpu)
                     Text("定时防休眠").fontWeight(.medium)
                     Spacer()
                     if awake.isActive {
@@ -189,8 +189,7 @@ private struct AwakeView: View {
                     Button(awake.isActive ? "结束" : "开始") {
                         if awake.isActive { awake.stop() } else { awake.start(seconds: TimeInterval(minutes * 60)) }
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.regular)
-                    .tint(awake.isActive ? .orange : .indigo)
+                    .buttonStyle(DashActionStyle(destructive: awake.isActive))
                     .accessibilityLabel(awake.isActive ? "结束防休眠" : "开始防休眠")
                 }
                 .font(.system(size: 12))
@@ -199,7 +198,7 @@ private struct AwakeView: View {
                 }
             }
             .padding(.horizontal, 13).padding(.vertical, 10)
-            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 13))
+            .dashCard()
             .help("防止系统因空闲进入睡眠，允许屏幕熄灭，不改变合盖或手动睡眠。")
         }
     }

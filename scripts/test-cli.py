@@ -82,6 +82,9 @@ def main():
         state = call("status")
         call("settings", "set", "compact", str(not settings["compact"]).lower())
         assert call("settings", "get")["settings"]["compact"] is not settings["compact"]
+        for theme in ("dark", "light", "system"):
+            call("settings", "set", "theme", theme)
+            assert call("settings", "get")["settings"]["theme"] == theme
         raw = "printf '%s\\n' \"it's fine\" '中文' '$HOME $(exit 9)'\npwd"
         command = call("commands", "add", "--name", "--json", "--command", raw)["command"]
         command_id = command["id"]
@@ -109,6 +112,7 @@ def main():
             call("awake", "stop")
         if command_id:
             call("commands", "remove", command_id)
+        call("settings", "set", "theme", settings["theme"])
         call("settings", "set", "compact", str(settings["compact"]).lower())
 
     # Restart only our newly started app, never interrupt an existing keep-awake task.

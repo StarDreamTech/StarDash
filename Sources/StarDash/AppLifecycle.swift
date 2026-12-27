@@ -78,7 +78,7 @@ enum HomebrewUpdate {
 }
 
 final class AppLifecycle: ObservableObject {
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.5.2" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.0" }
     @Published private(set) var loginStatus = "disabled"
     @Published private(set) var updateState = "idle"
     @Published private(set) var latestVersion: String?

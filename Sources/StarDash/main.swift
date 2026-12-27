@@ -1,8 +1,10 @@
 import AppKit
 import SwiftUI
+import Combine
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     private let model = AppModel()
+    private var appearanceObserver: AnyCancellable?
     private var statusItem: NSStatusItem!
     private let popover = NSPopover()
     private var panel: NSPanel?
@@ -21,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         }
         do { try control.start(); self.control = control }
         catch { fputs("StarDash: \(error.localizedDescription)\n", stderr); NSApp.terminate(nil); return }
+        appearanceObserver = model.$theme.removeDuplicates().sink { NSApp.appearance = $0.appearance }
         createMenu()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
@@ -47,8 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         model.lifecycle.startAutomaticChecks()
     }
 
-    private func settings() -> [String: Bool] {
-        ["compact": model.compact, "pinned": model.pinned, "showCPU": model.showCPU,
+    private func settings() -> [String: Any] {
+        ["theme": model.theme.rawValue, "compact": model.compact, "pinned": model.pinned, "showCPU": model.showCPU,
          "showMemory": model.showMemory, "showStorage": model.showStorage, "showNetwork": model.showNetwork, "showBattery": model.showBattery]
     }
 
@@ -78,6 +81,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             if args[1] == "set" {
                 let value = args[3] == "true"
                 switch args[2] {
+                case "theme":
+                    guard let theme = DashTheme(rawValue: args[3]) else { throw dashError("外观选项无效") }
+                    model.theme = theme
                 case "compact": model.compact = value
                 case "pinned": model.pinned = value; panel?.level = value ? .floating : .normal
                 case "showCPU": model.showCPU = value

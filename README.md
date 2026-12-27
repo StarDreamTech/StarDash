@@ -1,10 +1,21 @@
 # StarDash
 
-星盘让你从 Mac 屏幕顶部查看 CPU、内存、磁盘、网速和电池状态，也能定时防休眠、一键打开终端运行常用命令。使用 Swift、SwiftUI 和 AppKit，无第三方运行时依赖。
+星盘在屏幕顶部显示 CPU、内存、磁盘、网速和电池状态。在 Mac 的灵动岛或 Windows 的顶部胶囊上停留即可展开，移开后自动收起。展开面板左下角的「系统 / 浅色 / 深色」控制外观，默认跟随系统，下次启动时保留选择。
 
-## 通过 Homebrew 安装
+## Windows 顶部胶囊
 
-[星盘 0.5.2](https://github.com/StarDreamTech/StarDash/releases/tag/v0.5.2) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
+下载 [Windows ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.0/StarDash-0.6.0-windows.zip)，完整解压后运行 `StarDash.exe`。需要 .NET Framework 4.8，目标为 Windows 10 / 11。应用未做 Windows 代码签名，首次运行可能出现系统提示。可用 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.0/SHA256SUMS) 核对安装包。
+
+- 胶囊位于主显示器工作区顶部中央。左侧显示 CPU 和系统盘已用比例，右侧显示上下行速率和最近 20 秒的曲线。
+- 展开后可以查看 60 秒曲线、内存和磁盘用量，有电池时显示电量。点击标题或托盘图标切换固定，右键菜单可退出。精简模式隐藏大曲线。
+- 网速合计活动网卡的增量，排除回环和隧道接口。虚拟网卡可能影响合计结果。外观与精简偏好保存在当前用户的 `Software\StarDreamTech\StarDash` 注册表项中。
+- 本版 Windows 提供状态胶囊。下文的终端快捷命令、定时防休眠、可拖动悬浮窗口、自启、更新与 CLI 属于 macOS 版。
+
+在装有 .NET SDK 与 .NET Framework 4.8 开发包的 Windows 上，通过 PowerShell 执行 `./Windows/build.ps1` 构建，运行自检并输出 ZIP 和界面截图到 `build/windows`。
+
+## macOS · 通过 Homebrew 安装
+
+[星盘 0.6.0](https://github.com/StarDreamTech/StarDash/releases/tag/v0.6.0) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
 
 > 本版使用临时签名（ad-hoc），没有 Developer ID 签名，**未经 Apple 公证**。macOS 可能阻止首次打开。已手动安装的用户请先退出并保留旧版备份，避免两个副本同时运行，不要强制覆盖。
 
@@ -13,7 +24,7 @@ brew install --cask stardreamtech/tap/stardash
 open -a StarDash
 ```
 
-若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.5.2/StarDash-0.5.2-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.5.2/SHA256SUMS)。
+若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.0/StarDash-0.6.0-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.0/SHA256SUMS)。
 
 将指针移到屏幕顶部中央可展开灵动岛，移开收起。点击菜单栏的星形仪表盘可固定或解除固定。运行 `stardash show floating` 打开可拖动的悬浮窗口。
 
@@ -26,11 +37,11 @@ brew upgrade --cask stardreamtech/tap/stardash
 
 卸载前请先退出应用，再运行 `brew uninstall --cask stardreamtech/tap/stardash`。普通卸载保留本机偏好和快捷命令。
 
-## 已实现
+## macOS 功能
 
 - 收起时左侧蓝色条为 CPU 使用率，橙色条为启动磁盘已用比例。右侧 ↓ 下载、↑ 上传各显示当前速率和最近 20 秒的走势。刘海较窄时优先保留进度条和网速数字。
 - 展开后可查看 CPU 仪表、内存、可用和总磁盘容量、上下行最近 60 秒的曲线。两张图各自按峰值缩放，采样点只保存在内存里。电量和供电状态位于标题栏。
-- 在“显示项目”里单独开关 CPU、内存、存储空间、网速和电池。精简模式保留速率数字，隐藏大图。
+- 在“显示”菜单里单独开关 CPU、内存、存储空间、网速和电池。精简模式保留速率数字，隐藏大图。
 - 菜单栏展开面板与可拖动悬浮窗口，共享数据和设置。
 - 精简／展开、窗口置顶、显示项目选择；保存窗口位置、显示方式及防休眠时长。
 - 15 分钟、30 分钟、1 小时、2 小时定时防休眠；显示倒计时，可随时结束，精简状态下也能结束。
@@ -42,7 +53,7 @@ brew upgrade --cask stardreamtech/tap/stardash
 
 无内置电池时隐藏电池信息。暂时没有数据的指标显示“—”或状态提示。音量、音频设备切换和锁屏按需求不提供。
 
-## 构建与运行
+## macOS 构建与运行
 
 需要 macOS 和 Swift 工具链（Xcode 或 Command Line Tools）。
 
@@ -130,12 +141,14 @@ python3 scripts/test-cli.py
 
 ## 当前限制
 
-- 仅在 Apple Silicon、macOS 27.2.1 上构建和实测；最低 macOS 13 是项目声明，其他系统版本与 Intel 尚未验证。本次 ZIP 仅含 arm64 应用。
+- Windows 版在 GitHub Actions 的 Windows Server 2022 上进行构建、自检和渲染检查。尚未在 Windows 10 / 11 实机上验证多屏和缩放。
+
+- Mac 版在 Apple Silicon、macOS 27.2.1 上构建和实测。最低 macOS 13 是项目声明，其他系统版本与 Intel 尚未验证。Mac ZIP 仅含 arm64 应用。
 - 本地临时签名（ad-hoc），尚未进行 Apple 开发者签名或公证，下载后可能被系统拦截。
 - 内存为扣除可回收缓存后的估算，可能与活动监视器不同；网速合计活动的 `en` 以太网／Wi-Fi 接口，不重复累计 VPN 虚拟接口。
 - 防休眠仅阻止空闲导致的系统睡眠，允许屏幕熄灭；不改变合盖、手动睡眠或系统电量保护行为。
 - 后台自动下载更新尚未实现。
-- 图标收纳、全局快捷键、多主题和其他系统控制尚未实现。未运行或接入旧收纳原型。
+- 图标收纳、全局快捷键和其他系统控制尚未实现。未运行或接入旧收纳原型。
 - 多屏、全屏应用及长时间资源占用尚未专项验证。
 
 ## 许可证 / License

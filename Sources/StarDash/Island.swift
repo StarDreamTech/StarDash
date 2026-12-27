@@ -126,8 +126,8 @@ struct IslandChrome: View {
     @ObservedObject var model: AppModel
     var dashboard: DashboardView
     private var shape: UnevenRoundedRectangle {
-        let top: CGFloat = island.expanded ? 20 : (island.hasNotch ? 0 : 15)
-        let bottom: CGFloat = island.expanded ? 22 : 15
+        let top: CGFloat = island.expanded ? 20 : (island.hasNotch ? 0 : 22)
+        let bottom: CGFloat = island.expanded || !island.hasNotch ? 22 : 15
         return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom,
                                       bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
     }
@@ -146,15 +146,9 @@ struct IslandChrome: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            if island.expanded {
-                LinearGradient(colors: [Color(red: 0.055, green: 0.065, blue: 0.095),
-                                        Color(red: 0.035, green: 0.04, blue: 0.056)],
-                               startPoint: .top, endPoint: .bottom)
-            } else { Color.black }
-        }
-        .environment(\.colorScheme, .dark)
+        .background(DashColor.paper)
         .clipShape(shape)
+        .overlay(shape.strokeBorder(DashColor.edge, lineWidth: 0.75).allowsHitTesting(false))
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.18), value: island.expanded)
     }
