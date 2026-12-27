@@ -20,6 +20,27 @@ struct MemoryReading: Codable {
     var fraction: Double { total > 0 ? Double(used) / Double(total) : 0 }
 }
 
+struct StorageReading: Codable {
+    let total: UInt64
+    let available: UInt64
+    let used: UInt64
+    var fraction: Double { Double(used) / Double(total) }
+
+    init?(total: Int, available: Int) {
+        guard total > 0, (0...total).contains(available) else { return nil }
+        self.total = UInt64(total)
+        self.available = UInt64(available)
+        used = UInt64(total - available)
+    }
+
+    static func startupVolume() -> Self? {
+        let volume = URL(fileURLWithPath: "/")
+        guard let values = try? volume.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]),
+              let total = values.volumeTotalCapacity, let available = values.volumeAvailableCapacity else { return nil }
+        return Self(total: total, available: available)
+    }
+}
+
 struct NetworkCounter {
     let received: UInt64
     let sent: UInt64
@@ -43,6 +64,30 @@ struct NetworkRate: Codable {
     }
 }
 
+struct NetworkHistory {
+    static let window: TimeInterval = 60
+    struct Point {
+        let date: Date
+        let rate: NetworkRate
+    }
+
+    private(set) var points: [Point] = []
+
+    mutating func record(_ rate: NetworkRate?, at date: Date) {
+        // Do not connect samples across sleep, interface resets or clock changes.
+        if let last = points.last, !(0...6).contains(date.timeIntervalSince(last.date)) {
+            points.removeAll(keepingCapacity: true)
+        }
+        guard let rate else {
+            points.removeAll(keepingCapacity: true)
+            return
+        }
+        points.removeAll { date.timeIntervalSince($0.date) > Self.window }
+        if points.count >= 64 { points.removeFirst() }
+        points.append(Point(date: date, rate: rate))
+    }
+}
+
 struct BatteryReading: Codable {
     // nil means the source could not be read; false means there is no internal battery.
     let present: Bool?
@@ -54,12 +99,15 @@ struct MetricsSnapshot: Codable {
     var capturedAt = Date()
     var cpuPercent: Double?
     var memory: MemoryReading?
+    var storage: StorageReading?
     var network: NetworkRate?
     var battery = BatteryReading(present: nil, percentage: nil, state: "采集中")
     var errors: [String: String] = [:]
 }
 
 final class MetricsSampler {
+    private var storage: StorageReading?
+    private var nextStorageSample = Date.distantPast
     private var previousCPU: CPUTicks?
     private var previousNetwork: (time: TimeInterval, counters: [UInt16: NetworkCounter])?
 
@@ -76,6 +124,12 @@ final class MetricsSampler {
         }
         result.memory = readMemory(host)
         if result.memory == nil { result.errors["memory"] = "暂时无法读取内存状态" }
+        if result.capturedAt >= nextStorageSample || nextStorageSample.timeIntervalSince(result.capturedAt) > 30 {
+            storage = StorageReading.startupVolume()
+            nextStorageSample = result.capturedAt.addingTimeInterval(30)
+        }
+        result.storage = storage
+        if storage == nil { result.errors["storage"] = "暂时无法读取启动磁盘容量" }
         let now = ProcessInfo.processInfo.systemUptime
         if let counters = readNetwork() {
             if let old = previousNetwork {
@@ -187,11 +241,24 @@ enum MetricText {
         return gb >= 1 ? String(format: "%.1f GB", gb) : String(format: "%.0f MB", Double(value) / 1_048_576)
     }
 
-    static func rate(_ bytes: Double) -> String {
+    static func storage(_ bytes: UInt64) -> String {
+        let gb = Double(bytes) / 1_000_000_000
+        if gb >= 1000 { return String(format: "%.2f TB", gb / 1000) }
+        if gb < 1 { return String(format: "%.0f MB", gb * 1000) }
+        return String(format: "%.1f GB", gb)
+    }
+
+    static func rate(_ bytes: Double, compact: Bool = false) -> String {
         guard bytes.isFinite, bytes >= 0 else { return "不可用" }
-        if bytes >= 1_000_000 { return String(format: "%.1f MB/s", bytes / 1_000_000) }
-        if bytes >= 1_000 { return String(format: "%.1f KB/s", bytes / 1_000) }
-        return String(format: "%.0f B/s", bytes)
+        let units = ["B/s", "KB/s", "MB/s", "GB/s"]
+        var amount = bytes
+        var index = 0
+        while amount >= 1000, index < units.count - 1 {
+            index += 1
+            amount /= 1000
+        }
+        let format = index == 0 || (compact && amount >= 10) ? "%.0f" : "%.1f"
+        return String(format: format, amount) + " " + units[index]
     }
 
     static func countdown(_ seconds: TimeInterval) -> String {

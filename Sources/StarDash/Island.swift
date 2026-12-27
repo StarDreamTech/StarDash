@@ -55,11 +55,10 @@ struct IslandFrames: Equatable {
     var expanded: CGRect
     var hitCollapsed: CGRect
     var hitExpanded: CGRect
-    var topInset: CGFloat
 }
 
 enum IslandLayout {
-    static let chin: CGFloat = 30
+    static let chin: CGFloat = 44
 
     static func notch(on screen: NSScreen) -> CGRect? {
         guard let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea else { return nil }
@@ -74,44 +73,33 @@ enum IslandLayout {
     }
 
     static func frames(screen: CGRect, visible: CGRect, notch: CGRect?, content: CGSize) -> IslandFrames {
-        let collapsed: CGRect
-        let topInset: CGFloat
-        let anchorX: CGFloat
-        if let notch {
-            topInset = notch.height
-            collapsed = CGRect(x: notch.minX, y: screen.maxY - notch.height - chin,
-                               width: notch.width, height: notch.height + chin)
-            anchorX = notch.midX
-        } else {
-            topInset = 0
-            let width: CGFloat = 168
-            let height: CGFloat = 36
-            let menuBottom = visible.maxY > 0 ? visible.maxY : screen.maxY
-            collapsed = CGRect(x: screen.midX - width / 2, y: menuBottom - height - 4, width: width, height: height)
-            anchorX = screen.midX
-        }
+        // Keep the entire panel below the camera housing so neither size covers menu items.
+        let top = notch?.minY ?? (visible.maxY - 4)
+        let anchorX = notch?.midX ?? screen.midX
+        let collapsedWidth = max(144, notch?.width ?? 192)
+        let collapsed = CGRect(x: anchorX - collapsedWidth / 2, y: top - chin,
+                               width: collapsedWidth, height: chin)
 
         let width = min(max(300, content.width), max(300, screen.width - 16))
-        var height = max(160, content.height + topInset)
-        height = min(height, max(160, screen.height - 12))
+        var height = max(160, content.height)
+        height = min(height, max(160, top - visible.minY - 8))
         var x = anchorX - width / 2
         let minX = screen.minX + 8
         let maxX = screen.maxX - width - 8
         x = min(max(minX, x), max(minX, maxX))
-        let top = notch == nil ? (visible.maxY > screen.minY ? visible.maxY : screen.maxY) : screen.maxY
         let expanded = CGRect(x: x, y: top - height, width: width, height: height)
 
         var hitCollapsed = collapsed.insetBy(dx: -20, dy: -14)
         if let notch { hitCollapsed = hitCollapsed.union(notch.insetBy(dx: -12, dy: -8)) }
-        let hitExpanded = expanded.union(collapsed).insetBy(dx: -16, dy: -18)
+        let hitExpanded = expanded.insetBy(dx: -16, dy: -18).union(hitCollapsed)
         return IslandFrames(collapsed: collapsed, expanded: expanded,
-                            hitCollapsed: hitCollapsed, hitExpanded: hitExpanded, topInset: topInset)
+                            hitCollapsed: hitCollapsed, hitExpanded: hitExpanded)
     }
 }
 
 final class IslandModel: ObservableObject {
     @Published var expanded = false
-    @Published var topInset: CGFloat = 0
+    @Published var hasNotch = false
 }
 
 private struct IslandUpdateDot: View {
@@ -130,50 +118,37 @@ struct IslandChrome: View {
     @ObservedObject var model: AppModel
     var dashboard: DashboardView
     private var shape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(
-            topLeadingRadius: island.expanded ? 22 : 0,
-            bottomLeadingRadius: island.expanded ? 22 : 16,
-            bottomTrailingRadius: island.expanded ? 22 : 16,
-            topTrailingRadius: island.expanded ? 22 : 0,
-            style: .continuous)
+        let top: CGFloat = island.expanded ? 20 : (island.hasNotch ? 0 : 15)
+        let bottom: CGFloat = island.expanded ? 22 : 15
+        return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom,
+                                      bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Color.clear.frame(height: island.topInset)
-            ZStack {
-                if island.expanded {
-                    dashboard.transition(.opacity)
-                } else {
-                    pill.transition(.opacity)
-                }
+        ZStack(alignment: .top) {
+            if island.expanded {
+                ScrollView(.vertical) { dashboard }
+                    .transition(.opacity)
+            } else {
+                IslandReadings(model: model)
+                    .overlay(alignment: .topTrailing) {
+                        IslandUpdateDot(lifecycle: model.lifecycle).padding(.trailing, 3).padding(.top, 2)
+                    }
+                    .transition(.opacity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            Rectangle().fill(island.expanded ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(.black))
+            if island.expanded {
+                LinearGradient(colors: [Color(red: 0.055, green: 0.065, blue: 0.095),
+                                        Color(red: 0.035, green: 0.04, blue: 0.056)],
+                               startPoint: .top, endPoint: .bottom)
+            } else { Color.black }
         }
+        .environment(\.colorScheme, .dark)
         .clipShape(shape)
         .ignoresSafeArea()
-        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: island.expanded)
-    }
-
-    private var pill: some View {
-        HStack(spacing: 6) {
-            Image(nsImage: .starDashMark).renderingMode(.template).resizable().frame(width: 14, height: 14)
-            Text(label).font(.system(size: 12, weight: .semibold, design: .rounded)).lineLimit(1)
-            IslandUpdateDot(lifecycle: model.lifecycle)
-        }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("星盘灵动岛")
-        .help("指针停在这里展开，移开收起")
-    }
-
-    private var label: String {
-        if let cpu = model.snapshot.cpuPercent { return String(format: "CPU %.0f%%", cpu) }
-        return "星盘"
+        .animation(.easeInOut(duration: 0.18), value: island.expanded)
     }
 }
 
@@ -187,8 +162,8 @@ final class IslandController: NSObject {
     private var timer: Timer?
     private var pointer = IslandPointer()
     private var trackingMenus = 0
-    private var contentSize = CGSize(width: 372, height: 560)
-    private var screenToken = ""
+    private var contentSize = CGSize(width: DashboardView.width, height: 560)
+    private var lastFrames: IslandFrames?
     private var observers: [NSObjectProtocol] = []
 
     init(model: AppModel, makeDashboard: @escaping () -> DashboardView) {
@@ -267,10 +242,10 @@ final class IslandController: NSObject {
         let probe = self.probe ?? NSHostingView(rootView: root)
         probe.rootView = root
         self.probe = probe
-        probe.frame = NSRect(x: 0, y: 0, width: 372, height: 10)
+        probe.frame = NSRect(x: 0, y: 0, width: DashboardView.width, height: 10)
         probe.layoutSubtreeIfNeeded()
         let fit = probe.fittingSize
-        let width = fit.width >= 300 && fit.width < 800 ? fit.width : 372
+        let width = fit.width >= 300 && fit.width < 800 ? fit.width : DashboardView.width
         let height = fit.height >= 120 && fit.height < 1600 ? fit.height : 560
         return CGSize(width: width, height: height)
     }
@@ -283,9 +258,7 @@ final class IslandController: NSObject {
 
     private func tick() {
         guard let frames = currentFrames(), let panel else { return }
-        let token = "\(frames.collapsed.origin.x),\(frames.collapsed.origin.y),\(frames.collapsed.width),\(frames.topInset)"
-        if token != screenToken {
-            screenToken = token
+        if frames != lastFrames {
             apply(expanded: pointer.expanded, animated: false)
         }
         if !panel.isVisible { panel.orderFrontRegardless() }
@@ -303,8 +276,10 @@ final class IslandController: NSObject {
         guard let panel else { return }
         contentSize = measure()
         guard let frames = currentFrames() else { return }
+        lastFrames = frames
         let target = expanded ? frames.expanded : frames.collapsed
-        if state.topInset != frames.topInset { state.topInset = frames.topInset }
+        let hasNotch = IslandLayout.preferredScreen(NSScreen.screens).flatMap(IslandLayout.notch(on:)) != nil
+        if state.hasNotch != hasNotch { state.hasNotch = hasNotch }
         if state.expanded != expanded { state.expanded = expanded }
         panel.hasShadow = true
         guard animated, panel.frame != target else {

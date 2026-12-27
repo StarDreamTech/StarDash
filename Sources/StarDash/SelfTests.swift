@@ -46,6 +46,7 @@ enum SelfTests {
         awake.start(seconds: -1)
         try check(!awake.isActive && awake.message != nil, "无效防休眠时间应拒绝")
         print("PASS: 16 项计算、异常边界及本机采集检查")
+        try storageAndHistory(live)
         try commands()
         try cli()
         try updates()
@@ -58,6 +59,30 @@ enum SelfTests {
                       "应用缺少终端自动化用途说明")
             print("PASS: 应用图标、菜单栏模板和自动化用途说明")
         }
+    }
+
+    private static func storageAndHistory(_ live: MetricsSnapshot) throws {
+        try check(StorageReading(total: 0, available: 0) == nil &&
+                  StorageReading(total: 1, available: 2) == nil &&
+                  StorageReading(total: 1, available: -1) == nil, "拒绝容量异常的卷")
+        let disk = StorageReading(total: 400, available: 100)
+        try check(disk?.used == 300 && disk?.fraction == 0.75, "进度条应显示磁盘已用比例")
+        try check(live.storage.map { $0.total > 0 && $0.available + $0.used == $0.total } == true, "启动磁盘采集失败")
+        try check(MetricText.storage(1_000_000_000) == "1.0 GB" && MetricText.storage(2_500_000_000_000) == "2.50 TB",
+                  "磁盘容量应以十进制显示")
+        try check(MetricText.rate(17_200, compact: true) == "17 KB/s" && MetricText.rate(1.25e9) == "1.2 GB/s",
+                  "速率单位或紧凑格式错误")
+        var history = NetworkHistory()
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let sample = NetworkRate(download: 1200, upload: 700)
+        for i in 0...40 { history.record(sample, at: start.addingTimeInterval(Double(i * 2))) }
+        try check(history.points.count == 31 && history.points.first?.date == start.addingTimeInterval(20),
+                  "曲线应只包含最近 60 秒的采样")
+        history.record(sample, at: start.addingTimeInterval(110))
+        try check(history.points.count == 1, "休眠间隔不应跨段连线")
+        history.record(nil, at: start.addingTimeInterval(112))
+        try check(history.points.isEmpty, "采集失败不能绘制假零点")
+        print("PASS: 启动磁盘、速率格式、网速时间窗口及采样中断")
     }
 
     private static func updates() throws {
@@ -118,20 +143,24 @@ enum SelfTests {
         let notch = CGRect(x: 663.5, y: 950, width: 185, height: 32)
         let frames = IslandLayout.frames(screen: screen, visible: visible, notch: notch,
                                          content: CGSize(width: 372, height: 600))
-        try check(frames.topInset == 32, "刘海高度应留给内容顶部")
+        try check(frames.collapsed.height >= 42, "收起时需容纳两行状态")
         try check(frames.collapsed.width == 185 && abs(frames.collapsed.midX - 756) < 0.1, "收起时应贴住刘海宽度并居中")
-        try check(frames.collapsed.maxY == screen.maxY, "收起时顶部应接到屏幕上沿")
+        try check(frames.collapsed.maxY == notch.minY, "收起时顶部应接到刘海下沿")
         try check(frames.collapsed.minY < notch.minY, "收起时要在刘海下方露出一截")
         try check(frames.collapsed.maxX <= notch.maxX + 0.1, "收起时不能盖住刘海两侧的菜单栏")
         try check(frames.hitCollapsed.contains(CGPoint(x: 756, y: 966)), "指针在刘海中间应算进入")
         try check(!frames.hitCollapsed.contains(CGPoint(x: 200, y: 970)), "菜单栏两端不算灵动岛")
-        try check(frames.expanded.maxY == screen.maxY && frames.expanded.width == 372, "展开应从刘海向下长出")
+        try check(frames.expanded.maxY == notch.minY && frames.expanded.width == 372, "展开应从刘海向下长出")
         try check(frames.hitExpanded.contains(CGPoint(x: 756, y: frames.expanded.midY)), "展开后面板中间仍算在里面")
         try check(frames.hitExpanded.contains(CGPoint(x: 756, y: 966)), "展开后刘海位置仍算在里面")
 
         let plain = IslandLayout.frames(screen: screen, visible: visible, notch: nil,
                                         content: CGSize(width: 372, height: 400))
-        try check(plain.topInset == 0 && plain.collapsed.maxY <= visible.maxY, "没有刘海时应收在菜单栏下面")
+        try check(plain.collapsed.maxY <= visible.maxY && plain.expanded.maxY <= visible.maxY, "没有刘海时应收在菜单栏下面")
+
+        let short = IslandLayout.frames(screen: screen, visible: visible, notch: notch,
+                                        content: CGSize(width: 372, height: 1250))
+        try check(short.expanded.minY >= visible.minY + 8, "过高面板应留在可见区内滚动")
 
         var pointer = IslandPointer()
         let start = Date(timeIntervalSinceReferenceDate: 0)
@@ -160,7 +189,7 @@ enum SelfTests {
 
     private static func cli() throws {
         let id = UUID().uuidString
-        let valid = [["status"], ["show", "floating"], ["settings", "set", "compact", "true"],
+        let valid = [["settings", "set", "showStorage", "false"], ["status"], ["show", "floating"], ["settings", "set", "compact", "true"],
                      ["awake", "start", "--minutes", "1440"], ["startup", "enable"], ["update", "install"],
                      ["commands", "add", "--name", "--json", "--command", "printf '%s' '$HOME'\npwd"],
                      ["commands", "edit", id, "--command", "pwd"], ["commands", "run", id], ["commands", "remove", id]]
@@ -206,6 +235,9 @@ enum SelfTests {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = AppModel(defaults: defaults)
+        try check(model.showStorage, "存储应默认显示")
+        model.showStorage = false
+        try check(!AppModel(defaults: defaults).showStorage, "存储开关应保存")
         let command = try CommandShortcut(name: "  中文命令  ", command: "printf '%s\\n' \"it's fine\"\npwd", icon: "unknown")
         try check(command.name == "中文命令" && command.icon == "terminal.fill", "名称清理或图标回退错误")
         try check((try? CommandShortcut(name: " ", command: "pwd")) == nil, "空名称必须拒绝")

@@ -49,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     private func settings() -> [String: Bool] {
         ["compact": model.compact, "pinned": model.pinned, "showCPU": model.showCPU,
-         "showMemory": model.showMemory, "showNetwork": model.showNetwork, "showBattery": model.showBattery]
+         "showMemory": model.showMemory, "showStorage": model.showStorage, "showNetwork": model.showNetwork, "showBattery": model.showBattery]
     }
 
     private func handleControl(_ args: [String]) throws -> [String: Any] {
@@ -82,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 case "pinned": model.pinned = value; panel?.level = value ? .floating : .normal
                 case "showCPU": model.showCPU = value
                 case "showMemory": model.showMemory = value
+                case "showStorage": model.showStorage = value
                 case "showNetwork": model.showNetwork = value
                 case "showBattery": model.showBattery = value
                 default: break

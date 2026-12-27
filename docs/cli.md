@@ -8,16 +8,18 @@
 
 `metrics` 独立采集两次，间隔 1 秒，不启动界面。`status` 在应用停止时返回 `running: false`，不会启动应用；其余应用控制命令会在后台启动应用。无效参数会在启动前被拒绝。
 
+自 0.5.0 起，`metrics.storage` 中的 `total`、`available` 和 `used` 分别为启动磁盘的总容量、可用空间和已用空间，单位为字节。关闭 `showStorage` 会隐藏界面中的磁盘指标，CLI 仍可读取数据。
+
 ## 命令
 
 | 命令 | 用途 |
 | --- | --- |
 | `version` | 当前软件版本 |
-| `metrics` | 一次 CPU、内存、网速、电池和错误信息 |
+| `metrics` | 一次 CPU、内存、启动磁盘、网速、电池和错误信息 |
 | `status` | 运行状态、PID、版本、已采集指标、设置、防休眠、自启和更新任务状态 |
 | `show [panel\|floating]` | 显示当前形态，或指定菜单栏面板／悬浮窗 |
 | `settings get` | 查看界面设置 |
-| `settings set KEY true\|false` | 修改 `compact`、`pinned`、`showCPU`、`showMemory`、`showNetwork`、`showBattery` |
+| `settings set KEY true\|false` | 修改 `compact`、`pinned`、`showCPU`、`showMemory`、`showStorage`、`showNetwork`、`showBattery` |
 | `awake start --minutes N` | 开启 1–1440 分钟防休眠；已有任务时拒绝覆盖 |
 | `awake stop` | 结束防休眠 |
 | `commands list` | 列出本机命令的 UUID、名称、原文、图标 |

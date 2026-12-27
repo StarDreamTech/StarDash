@@ -9,8 +9,19 @@ private func shortcutTint(_ symbol: String) -> Color {
     case "hammer.fill": return .purple
     case "folder.fill": return .blue
     case "network": return .teal
-    case "arrow.clockwise": return .green
-    default: return .indigo
+    case "arrow.clockwise": return .mint
+    default: return .blue
+    }
+}
+
+private struct ShortcutStyle: ButtonStyle {
+    @ViewState private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Color.primary.opacity(configuration.isPressed ? 0.16 : (hovered ? 0.11 : 0.055)),
+                        in: RoundedRectangle(cornerRadius: 10))
+            .onHover { hovered = $0 }
     }
 }
 
@@ -19,37 +30,43 @@ struct CommandShortcutsView: View {
     let edit: (CommandShortcut?) -> Void
     @ViewState private var pendingDelete: CommandShortcut?
     @ViewState private var error: String?
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 2)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("命令快捷方式", systemImage: "terminal").font(.subheadline.weight(.medium))
+                Text("快捷命令").font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Button { edit(nil) } label: { Image(systemName: "plus.circle") }
-                    .buttonStyle(.borderless).help("添加命令").accessibilityLabel("添加命令")
+                Button { edit(nil) } label: {
+                    Image(systemName: "plus").font(.system(size: 12, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                        .background(.primary.opacity(0.08), in: Circle())
+                }
+                .buttonStyle(.plain).help("添加命令").accessibilityLabel("添加命令")
             }
             if model.commands.isEmpty {
                 Button("添加一条命令，点击图标在终端运行") { edit(nil) }
                     .buttonStyle(.borderless).font(.caption).foregroundStyle(.secondary)
             } else {
                 ScrollView {
-                    LazyVGrid(columns: columns, spacing: 8) {
+                    LazyVGrid(columns: columns, spacing: 7) {
                         ForEach(model.commands) { command in
-                            let tint = shortcutTint(command.icon)
                             Button { model.runCommand(command) } label: {
-                                VStack(spacing: 5) {
-                                    Image(systemName: command.icon).font(.system(size: 20, weight: .medium))
-                                        .foregroundStyle(tint).frame(height: 24)
-                                    Text(command.name).font(.caption).lineLimit(1).minimumScaleFactor(0.85)
+                                HStack(spacing: 9) {
+                                    Image(systemName: command.icon)
+                                        .font(.system(size: 15, weight: .medium))
+                                        .foregroundStyle(shortcutTint(command.icon))
+                                        .frame(width: 23)
+                                    Text(command.name).font(.system(size: 12, weight: .medium))
+                                        .lineLimit(1).minimumScaleFactor(0.85)
+                                    Spacer(minLength: 0)
                                 }
-                                .padding(.horizontal, 4)
-                                .frame(maxWidth: .infinity).frame(height: 64)
-                                .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                                .padding(.horizontal, 10)
+                                .frame(height: 38)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
-                            .help("\(command.name) · 在新终端窗口运行\n\(command.command)")
+                            .buttonStyle(ShortcutStyle())
+                            .help("\(command.name) · 在新终端窗口运行，右键编辑或删除\n\(command.command)")
                             .accessibilityLabel("运行命令：\(command.name)")
                             .contextMenu {
                                 Button("编辑命令") { edit(command) }
@@ -58,8 +75,7 @@ struct CommandShortcutsView: View {
                         }
                     }
                 }
-                .frame(height: CGFloat(min(2, (model.commands.count + 3) / 4)) * 72 - 8)
-                Text("点击在新终端窗口运行 · 右键编辑或删除").font(.caption2).foregroundStyle(.secondary)
+                .frame(height: CGFloat(min(3, (model.commands.count + 1) / 2)) * 45 - 7)
             }
             if let message = error ?? model.commandMessage {
                 Text(message).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)

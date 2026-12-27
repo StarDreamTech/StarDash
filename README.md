@@ -1,10 +1,10 @@
 # StarDash
 
-星盘让你从 Mac 屏幕顶部查看 CPU、内存、网速和电池状态，也能定时防休眠、一键打开终端运行常用命令。使用 Swift、SwiftUI 和 AppKit，无第三方运行时依赖。
+星盘让你从 Mac 屏幕顶部查看 CPU、内存、磁盘、网速和电池状态，也能定时防休眠、一键打开终端运行常用命令。使用 Swift、SwiftUI 和 AppKit，无第三方运行时依赖。
 
 ## 通过 Homebrew 安装
 
-[星盘 0.4.1](https://github.com/StarDreamTech/StarDash/releases/tag/v0.4.1) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
+[星盘 0.5.0](https://github.com/StarDreamTech/StarDash/releases/tag/v0.5.0) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
 
 > 本版使用临时签名（ad-hoc），没有 Developer ID 签名，**未经 Apple 公证**。macOS 可能阻止首次打开。已手动安装的用户请先退出并保留旧版备份，避免两个副本同时运行，不要强制覆盖。
 
@@ -13,7 +13,7 @@ brew install --cask stardreamtech/tap/stardash
 open -a StarDash
 ```
 
-若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.4.1/StarDash-0.4.1-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.4.1/SHA256SUMS)。
+若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.5.0/StarDash-0.5.0-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.5.0/SHA256SUMS)。
 
 将指针移到屏幕顶部中央可展开灵动岛，移开收起。点击菜单栏的星形仪表盘可固定或解除固定。运行 `stardash show floating` 打开可拖动的悬浮窗口。
 
@@ -28,17 +28,19 @@ brew upgrade --cask stardreamtech/tap/stardash
 
 ## 已实现
 
-- CPU 总使用率、已用／总内存、实时上传与下载、电池电量及供电状态。
+- 收起时左侧蓝色条为 CPU 使用率，橙色条为启动磁盘已用比例。右侧 ↓ 下载、↑ 上传各显示当前速率和最近 20 秒的走势。刘海较窄时优先保留进度条和网速数字。
+- 展开后可查看 CPU 仪表、内存、可用和总磁盘容量、上下行最近 60 秒的曲线。两张图各自按峰值缩放，采样点只保存在内存里。电量和供电状态位于标题栏。
+- 在“显示项目”里单独开关 CPU、内存、存储空间、网速和电池。精简模式保留速率数字，隐藏大图。
 - 菜单栏展开面板与可拖动悬浮窗口，共享数据和设置。
 - 精简／展开、窗口置顶、显示项目选择；保存窗口位置、显示方式及防休眠时长。
 - 15 分钟、30 分钟、1 小时、2 小时定时防休眠；显示倒计时，可随时结束，精简状态下也能结束。
-- 灵动岛运行期间每 2 秒采样；首次 CPU／网速采样等待增量。
+- CPU 和网速约每 2 秒更新，首次启动需等待两次采样。启动磁盘容量约每 30 秒刷新。
 - 自定义命令快捷图标：设置名称、图标和命令，点击后打开系统终端执行；右键编辑或删除，重启保留。
 - macOS 登录自启动开关、自动和手动检查更新、通过 Homebrew 更新并重启、单独重启。
 - `stardash` CLI：读取状态和指标、切换面板、控制设置与防休眠、管理和运行命令、自启与更新；提供 JSON 输出。
 - 随应用打包的 AI Skill，可安装到 Codex 或 Claude 的技能目录。
 
-无内置电池时隐藏电池卡；采集失败时显示不可用。音量、音频设备切换和锁屏按需求不提供。
+无内置电池时隐藏电池信息。暂时没有数据的指标显示“—”或状态提示。音量、音频设备切换和锁屏按需求不提供。
 
 ## 构建与运行
 
@@ -96,7 +98,7 @@ Codex 使用 `$CODEX_HOME/skills/stardash`，未设置时使用 `~/.codex/skills
 
 ## 命令快捷图标
 
-在面板“命令快捷方式”右侧点击加号，输入名称、选择图标、填写命令后保存。保存只创建图标；点击图标时才打开系统终端执行，输出与交互都留在终端。右键图标可编辑或删除，删除前会确认。精简模式也保留命令图标。
+在面板“快捷命令”右侧点击加号，输入名称、选择图标、填写命令后保存。保存只创建图标；点击图标时才打开系统终端执行，输出与交互都留在终端。右键图标可编辑或删除，删除前会确认。精简模式也保留命令图标。
 
 每次点击会新开一个 macOS 终端窗口，把命令原文交给当前配置的交互式 Shell 直接执行。命令正常结束后可在同一窗口继续输入。Shell 和起始目录由终端设置决定。要固定项目目录，可以在命令中使用 `cd`。
 
@@ -117,7 +119,7 @@ build/StarDash.app/Contents/MacOS/StarDash --diagnostics
 python3 scripts/test-cli.py
 ```
 
-- `--self-test`：原有 16 项指标检查，加上命令校验、保存／编辑／删除／恢复、损坏数据保护、终端新窗口事件、命令原文、授权提示、灵动岛和应用图标检查。
+- `--self-test`：原有 16 项指标检查，加上磁盘容量、速率格式、曲线时间范围和采样中断、命令校验、保存／编辑／删除／恢复、损坏数据保护、终端新窗口事件、命令原文、授权提示、灵动岛和应用图标检查。
 - `--power-test`：短时创建实际防休眠任务，检查系统超时、到期和手动清理；结束后释放。
 - `--diagnostics`：输出一次真实采集的 JSON，不打开界面。
 - `scripts/test-cli.py`：验证包内／符号链接入口、JSON 与错误、真实应用通信、设置、命令增改删、防休眠、更新查询、Skill 安装保护和重启退出；恢复测试设置并删除测试条目。
@@ -131,7 +133,7 @@ python3 scripts/test-cli.py
 - 内存为扣除可回收缓存后的估算，可能与活动监视器不同；网速合计活动的 `en` 以太网／Wi-Fi 接口，不重复累计 VPN 虚拟接口。
 - 防休眠仅阻止空闲导致的系统睡眠，允许屏幕熄灭；不改变合盖、手动睡眠或系统电量保护行为。
 - 后台自动下载更新尚未实现。
-- 图标收纳、全局快捷键、多主题、趋势图和其他系统控制尚未实现。未运行或接入旧收纳原型。
+- 图标收纳、全局快捷键、多主题和其他系统控制尚未实现。未运行或接入旧收纳原型。
 - 多屏、全屏应用及长时间资源占用尚未专项验证。
 
 ## 许可证 / License

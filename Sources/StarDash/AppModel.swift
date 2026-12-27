@@ -2,11 +2,13 @@ import Foundation
 import Combine
 
 final class AppModel: ObservableObject {
+    private(set) var networkHistory = NetworkHistory()
     @Published private(set) var snapshot = MetricsSnapshot()
     @Published var compact: Bool { didSet { defaults.set(compact, forKey: "compact") } }
     @Published var pinned: Bool { didSet { defaults.set(pinned, forKey: "pinned") } }
     @Published var showCPU: Bool { didSet { defaults.set(showCPU, forKey: "showCPU") } }
     @Published var showMemory: Bool { didSet { defaults.set(showMemory, forKey: "showMemory") } }
+    @Published var showStorage: Bool { didSet { defaults.set(showStorage, forKey: "showStorage") } }
     @Published var showNetwork: Bool { didSet { defaults.set(showNetwork, forKey: "showNetwork") } }
     @Published var showBattery: Bool { didSet { defaults.set(showBattery, forKey: "showBattery") } }
     @Published var minutes: Int { didSet { defaults.set(minutes, forKey: "minutes") } }
@@ -25,11 +27,12 @@ final class AppModel: ObservableObject {
         self.defaults = defaults
         lifecycle = AppLifecycle(defaults: defaults)
         defaults.register(defaults: ["compact": false, "pinned": false, "showCPU": true,
-                                     "showMemory": true, "showNetwork": true, "showBattery": true, "minutes": 30])
+                                     "showMemory": true, "showStorage": true, "showNetwork": true, "showBattery": true, "minutes": 30])
         compact = defaults.bool(forKey: "compact")
         pinned = defaults.bool(forKey: "pinned")
         showCPU = defaults.bool(forKey: "showCPU")
         showMemory = defaults.bool(forKey: "showMemory")
+        showStorage = defaults.bool(forKey: "showStorage")
         showNetwork = defaults.bool(forKey: "showNetwork")
         showBattery = defaults.bool(forKey: "showBattery")
         let saved = defaults.integer(forKey: "minutes")
@@ -92,6 +95,7 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             let value = self.sampler.sample()
             DispatchQueue.main.async { [weak self] in
+                self?.networkHistory.record(value.network, at: value.capturedAt)
                 self?.snapshot = value
                 self?.collecting = false
             }

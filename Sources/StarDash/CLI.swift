@@ -69,7 +69,7 @@ enum DashCLI {
     stardash version | metrics | status
     stardash show [panel|floating]
     stardash settings get
-    stardash settings set <compact|pinned|showCPU|showMemory|showNetwork|showBattery> <true|false>
+    stardash settings set <compact|pinned|showCPU|showMemory|showStorage|showNetwork|showBattery> <true|false>
     stardash awake start --minutes <1..1440> | awake stop
     stardash commands list
     stardash commands add --name <名称> --command <命令> [--icon <SF Symbol>]
@@ -169,7 +169,7 @@ enum DashCLI {
         throw dashError("参数无效。运行 stardash help 查看用法。")
     }
 
-    static let settingKeys = ["compact", "pinned", "showCPU", "showMemory", "showNetwork", "showBattery"]
+    static let settingKeys = ["compact", "pinned", "showCPU", "showMemory", "showStorage", "showNetwork", "showBattery"]
 
     private static func skill(_ arguments: [String]) throws -> Data {
         let source = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/skills/stardash")
