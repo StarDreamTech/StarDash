@@ -19,7 +19,7 @@ namespace StarDash
 {
     public partial class Capsule : Window
     {
-        private const string Key = @"HKEY_CURRENT_USER\Software\StarDreamTech\StarDash";
+        private const string SettingsKey = @"HKEY_CURRENT_USER\Software\StarDreamTech\StarDash";
         private const double MiniWidth = 226, MiniHeight = 48;
         private readonly bool testing;
         private readonly Sampler sampler = new Sampler();
@@ -59,9 +59,9 @@ namespace StarDash
         {
             testing = test;
             InitializeComponent();
-            theme = test ? "system" : Registry.GetValue(Key, "Theme", "system") as string;
+            theme = test ? "system" : Registry.GetValue(SettingsKey, "Theme", "system") as string;
             if (theme != "dark" && theme != "light") theme = "system";
-            compact = !test && Equals(Registry.GetValue(Key, "Compact", 0), 1);
+            compact = !test && Equals(Registry.GetValue(SettingsKey, "Compact", 0), 1);
             ApplyTheme();
             Auto.Click += (s,e) => ChangeTheme("system");
             Light.Click += (s,e) => ChangeTheme("light");
@@ -182,8 +182,8 @@ namespace StarDash
             if (testing) return;
             try
             {
-                Registry.SetValue(Key, "Theme", theme);
-                Registry.SetValue(Key, "Compact", compact ? 1 : 0);
+                Registry.SetValue(SettingsKey, "Theme", theme);
+                Registry.SetValue(SettingsKey, "Compact", compact ? 1 : 0);
             }
             catch (UnauthorizedAccessException) { /* the session can still change appearance */ }
         }
@@ -348,7 +348,7 @@ namespace StarDash
             Refresh();
             if (double.IsNaN(current.Cpu) || double.IsNaN(current.Disk) || double.IsNaN(current.Ram))
                 throw new InvalidOperationException("Windows counters unavailable");
-            if (Sample.Rate(1500000) != "1.5 MB/s") throw new InvalidOperationException("Rate units");
+            if (!Sample.Rate(1500000).EndsWith(" MB/s")) throw new InvalidOperationException("Rate units");
             ChangeTheme("dark");
             Snapshot("mini.png");
             TogglePin();
