@@ -131,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             return ["startup": model.lifecycle.loginStatus, "message": model.lifecycle.message as Any? ?? NSNull()]
         case "update":
             if args[1] == "check" { try model.lifecycle.checkForUpdates() }
-            else { try model.lifecycle.updateAndRestart() }
+            else { try model.lifecycle.installUpdate() }
             return ["accepted": true, "state": model.lifecycle.updateState, "message": model.lifecycle.message as Any? ?? NSNull()]
         case "restart":
             try model.lifecycle.restart()

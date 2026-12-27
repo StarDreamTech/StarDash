@@ -105,12 +105,12 @@ enum SelfTests {
             }
         }
         defer { lifecycle.stopUpdateChecks() }
-        func waitFor(_ state: String) throws {
+        func waitFor(_ state: String, minimumChecks: Int = 0) throws {
             let limit = Date().addingTimeInterval(3)
-            while lifecycle.updateState != state && Date() < limit {
+            while (lifecycle.updateState != state || checks < minimumChecks) && Date() < limit {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.01))
             }
-            try check(lifecycle.updateState == state, "更新检查未进入 \(state)")
+            try check(lifecycle.updateState == state && checks >= minimumChecks, "更新检查未进入 \(state)")
         }
         lifecycle.startAutomaticChecks()
         lifecycle.startAutomaticChecks()
@@ -118,8 +118,17 @@ enum SelfTests {
         try waitFor("available")
         try check(checks == 1 && lifecycle.availableVersion == "v99.0.0", "限流时应从官方发布页识别新版")
         try check(abs((lifecycle.nextCheck?.timeIntervalSinceNow ?? 0) - 86400) < 5, "下次自动检查应为一天后")
+        var restarts = 0
+        func complete(_ result: Result<String, Error>) {
+            lifecycle.stopUpdateChecks()
+            lifecycle.finishUpdate(result, running: AppLifecycle.version) { restarts += 1 }
+        }
+        complete(.success(AppLifecycle.version))
+        try check(restarts == 0 && lifecycle.updateState == "failed" && lifecycle.availableVersion == "v99.0.0",
+                  "Homebrew 落后于已知发布版时应保留更新提示，不能误报最新或重启")
+        try check(abs((lifecycle.nextCheck?.timeIntervalSinceNow ?? 0) - 3600) < 5, "发布未同步应安排重试")
         lifecycle.scheduleCheck(after: 0.05)
-        try waitFor("failed")
+        try waitFor("failed", minimumChecks: 2)
         try check(lifecycle.availableVersion != nil && lifecycle.message == nil, "断网应静默保留已发现的新版")
         try check(abs((lifecycle.nextCheck?.timeIntervalSinceNow ?? 0) - 3600) < 5, "断网应在一小时后重试")
         lifecycle.setAutomaticChecks(false)
@@ -128,10 +137,24 @@ enum SelfTests {
         try waitFor("current")
         try check(lifecycle.availableVersion == nil && lifecycle.message != nil && lifecycle.nextCheck == nil,
                   "关闭自动检查时仍应允许手动检查")
+        complete(.success(AppLifecycle.version))
+        try check(restarts == 0 && lifecycle.updateState == "current" && lifecycle.nextCheck == nil,
+                  "同版本不能重启或重新启用已关闭的自动检查")
         lifecycle.setAutomaticChecks(true)
         try lifecycle.checkForUpdates()
         try waitFor("current")
         try check(checks == 4 && lifecycle.nextCheck != nil, "同时触发的检查应合并并恢复计划")
+        complete(.success("v" + AppLifecycle.version))
+        try check(restarts == 0 && lifecycle.updateState == "current" && !lifecycle.busy &&
+                  lifecycle.message?.contains("无需重启") == true, "同版本应保持运行并提示无需重启")
+        try check(abs((lifecycle.nextCheck?.timeIntervalSinceNow ?? 0) - 86400) < 5, "同版本应恢复每日检查")
+        for result in [Result<String, Error>.success("0.0.0"), .success("invalid"), .failure(dashError("brew failed"))] {
+            complete(result)
+            try check(restarts == 0 && lifecycle.updateState == "failed", "降级、无效版本或升级失败时不能重启")
+        }
+        complete(.success("99.0.0"))
+        try check(restarts == 1, "安装更高版本应恰好重启一次")
+        print("PASS: Homebrew 同版本保持运行、发布未同步、降级和失败不重启、升版重启一次")
         lifecycle.stopUpdateChecks()
         try check(lifecycle.nextCheck == nil, "退出后不能继续调度检查")
         print("PASS: 启动与定时检查、限流回退、静默重试、手动检查合并、开关持久化和停止")

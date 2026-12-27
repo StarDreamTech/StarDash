@@ -30,7 +30,7 @@
 | `commands remove UUID` | 删除指定命令 |
 | `startup status\|enable\|disable` | 读取、注册或注销登录自启动 |
 | `update check` | 异步检查 GitHub 最新正式 Release |
-| `update install` | 异步执行官方 Homebrew 升级并重启 |
+| `update install` | 异步执行官方 Homebrew 升级，仅在安装新版后重启 |
 | `restart`、`quit` | 请求重启或退出 |
 | `skill path` | 返回应用内 Skill 文件位置 |
 | `skill install [codex\|claude]` | 安装 Skill，默认 Codex；不同内容不覆盖 |
@@ -55,7 +55,13 @@ stardash commands list
 - `unpublished`：GitHub 尚无正式 Release。
 - `failed`：失败原因在 `update.message`。
 
-安装时为 `installing`，成功后为 `restarting`。重启后使用新的 PID、软件版本以及任务状态判断结果。升级失败时不主动退出当前应用，查看 `update.log_path` 指向的日志。仅支持官方 Cask 及默认的两个 Applications 目录，自定义 Homebrew `appdir` 尚不支持。
+`update install` 执行期间为 `installing`。从 0.6.1 起，根据完成状态判断结果。
+
+- `current` 表示已是最新版，进程和防休眠计时继续运行。
+- `restarting` 表示装上了更高版本。重启后核对新 PID 和版本号。
+- `failed` 表示升级失败、校验失败或 Homebrew 尚未同步已知新版。当前进程继续运行，可查看 `update.message` 和 `update.log_path` 指向的日志。
+
+仅支持官方 Cask 及默认的两个 Applications 目录，自定义 Homebrew `appdir` 尚不支持。
 
 自启动的 `requires_approval` 表示尚需用户在系统登录项中批准；它与 `enabled` 不同。首次未注册时，macOS 也可能返回 `unavailable`；注册失败会返回明确错误，不能当作启用成功。重启和退出都会结束防休眠任务。
 

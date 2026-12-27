@@ -78,7 +78,7 @@ enum HomebrewUpdate {
 }
 
 final class AppLifecycle: ObservableObject {
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.0" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.1" }
     @Published private(set) var loginStatus = "disabled"
     @Published private(set) var updateState = "idle"
     @Published private(set) var latestVersion: String?
@@ -233,7 +233,7 @@ final class AppLifecycle: ObservableObject {
         }
     }
 
-    func updateAndRestart() throws {
+    func installUpdate() throws {
         guard !busy else { throw dashError("正在检查或安装更新，请稍后再试。") }
         guard let brew = HomebrewUpdate.executable else { throw dashError("未找到 Homebrew；请先安装 Homebrew 和星盘的 Cask。") }
         let app = Bundle.main.bundleURL.resolvingSymlinksInPath()
@@ -250,7 +250,7 @@ final class AppLifecycle: ObservableObject {
         stopUpdateChecks()
         checkError = nil
         updateState = "installing"
-        message = "正在通过 Homebrew 更新，完成后将自动重启…"
+        message = "正在通过 Homebrew 更新，仅在安装新版后重启…"
         DispatchQueue.global(qos: .utility).async { [weak self] in
             defer { try? log.close() }
             let result = Result {
@@ -259,28 +259,42 @@ final class AppLifecycle: ObservableObject {
                 _ = try HomebrewUpdate.run(brew, ["upgrade", "--cask", HomebrewUpdate.cask], log: log)
                 let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: app.appendingPathComponent("Contents/Info.plist")), format: nil) as? [String: Any]
                 guard plist?["CFBundleIdentifier"] as? String == "tech.stardream.StarDash",
-                      let installed = plist?["CFBundleShortVersionString"] as? String,
-                      let version = ReleaseVersion(installed), let current = ReleaseVersion(originalVersion), version >= current else {
+                      let installed = plist?["CFBundleShortVersionString"] as? String else {
                     throw dashError("升级后应用校验失败，未重启当前进程。")
                 }
                 return installed
             }
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.updateState = "idle"
-                do {
-                    let installed = try result.get()
-                    if let latest = self.latestVersion, let published = ReleaseVersion(latest),
-                       let local = ReleaseVersion(installed), local < published {
-                        throw dashError("Homebrew 尚未同步 \(latest)，当前应用保持运行。")
-                    }
-                    try self.restart()
-                } catch {
-                    self.updateState = "failed"
-                    self.scheduleCheck(after: UpdateChecker.retry)
-                    self.showError(error)
-                }
+                self.finishUpdate(result, running: originalVersion, restart: self.restart)
             }
+        }
+    }
+
+    func finishUpdate(_ result: Result<String, Error>, running: String, restart: () throws -> Void) {
+        manualCheck = true
+        updateState = "idle"
+        do {
+            let installed = try result.get()
+            guard let local = ReleaseVersion(installed), let current = ReleaseVersion(running), local >= current else {
+                throw dashError("升级后应用校验失败，未重启当前进程。")
+            }
+            if let latest = latestVersion, let published = ReleaseVersion(latest), local < published {
+                throw dashError("Homebrew 尚未同步 \(latest)，当前应用保持运行。")
+            }
+            // brew upgrade also exits successfully when the cask is already current.
+            guard local > current else {
+                updateState = "current"
+                message = "当前已是最新版本，无需重启。"
+                scheduleCheck(after: UpdateChecker.daily)
+                return
+            }
+            try restart()
+        } catch {
+            updateState = "failed"
+            checkError = error.localizedDescription
+            scheduleCheck(after: UpdateChecker.retry)
+            showError(error)
         }
     }
 

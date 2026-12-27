@@ -103,7 +103,7 @@ private struct UpdateNotice: View {
     var body: some View {
         if let version = lifecycle.availableVersion {
             Button {
-                do { try lifecycle.updateAndRestart() } catch { lifecycle.showError(error) }
+                do { try lifecycle.installUpdate() } catch { lifecycle.showError(error) }
             } label: {
                 HStack(spacing: 5) {
                     Circle().fill(.red).frame(width: 6, height: 6)
@@ -112,7 +112,7 @@ private struct UpdateNotice: View {
                 .padding(.horizontal, 9).padding(.vertical, 5)
                 .background(Color.indigo.opacity(0.1), in: Capsule())
             }
-            .help("通过 Homebrew 更新并重启星盘，当前防休眠任务将结束")
+            .help("安装新版本后，星盘会重启并结束当前防休眠任务")
             .disabled(lifecycle.busy)
         }
     }
@@ -135,8 +135,8 @@ private struct LifecycleMenu: View {
         Button("检查更新") {
             do { try lifecycle.checkForUpdates() } catch { lifecycle.showError(error) }
         }.disabled(lifecycle.busy)
-        Button("通过 Homebrew 更新并重启") {
-            do { try lifecycle.updateAndRestart() } catch { lifecycle.showError(error) }
+        Button("通过 Homebrew 更新") {
+            do { try lifecycle.installUpdate() } catch { lifecycle.showError(error) }
         }.disabled(lifecycle.busy)
         Button("重启星盘") {
             do { try lifecycle.restart() } catch { lifecycle.showError(error) }

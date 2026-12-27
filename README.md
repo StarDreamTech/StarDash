@@ -4,7 +4,7 @@
 
 ## Windows 顶部胶囊
 
-下载 [Windows ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.0/StarDash-0.6.0-windows.zip)，完整解压后运行 `StarDash.exe`。需要 .NET Framework 4.8，目标为 Windows 10 / 11。应用未做 Windows 代码签名，首次运行可能出现系统提示。可用 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.0/SHA256SUMS) 核对安装包。
+下载 [Windows ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.1/StarDash-0.6.1-windows.zip)，完整解压后运行 `StarDash.exe`。需要 .NET Framework 4.8，目标为 Windows 10 / 11。应用未做 Windows 代码签名，首次运行可能出现系统提示。可用 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.1/SHA256SUMS) 核对安装包。
 
 - 胶囊位于主显示器工作区顶部中央。左侧显示 CPU 和系统盘已用比例，右侧显示上下行速率和最近 20 秒的曲线。
 - 展开后可以查看 60 秒曲线、内存和磁盘用量，有电池时显示电量。点击标题或托盘图标切换固定，右键菜单可退出。精简模式隐藏大曲线。
@@ -15,7 +15,7 @@
 
 ## macOS · 通过 Homebrew 安装
 
-[星盘 0.6.0](https://github.com/StarDreamTech/StarDash/releases/tag/v0.6.0) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
+[星盘 0.6.1](https://github.com/StarDreamTech/StarDash/releases/tag/v0.6.1) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
 
 > 本版使用临时签名（ad-hoc），没有 Developer ID 签名，**未经 Apple 公证**。macOS 可能阻止首次打开。已手动安装的用户请先退出并保留旧版备份，避免两个副本同时运行，不要强制覆盖。
 
@@ -24,7 +24,7 @@ brew install --cask stardreamtech/tap/stardash
 open -a StarDash
 ```
 
-若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.0/StarDash-0.6.0-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.0/SHA256SUMS)。
+若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.1/StarDash-0.6.1-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.1/SHA256SUMS)。
 
 将指针移到屏幕顶部中央可展开灵动岛，移开收起。点击菜单栏的星形仪表盘可固定或解除固定。运行 `stardash show floating` 打开可拖动的悬浮窗口。
 
@@ -47,7 +47,7 @@ brew upgrade --cask stardreamtech/tap/stardash
 - 15 分钟、30 分钟、1 小时、2 小时定时防休眠；显示倒计时，可随时结束，精简状态下也能结束。
 - CPU 和网速约每 2 秒更新，首次启动需等待两次采样。启动磁盘容量约每 30 秒刷新。
 - 自定义命令快捷图标：设置名称、图标和命令，点击后打开系统终端执行；右键编辑或删除，重启保留。
-- macOS 登录自启动开关、自动和手动检查更新、通过 Homebrew 更新并重启、单独重启。
+- macOS 登录自启动开关、自动和手动检查更新、通过 Homebrew 更新、单独重启。
 - `stardash` CLI：读取状态和指标、切换面板、控制设置与防休眠、管理和运行命令、自启与更新；提供 JSON 输出。
 - 随应用打包的 AI Skill，可安装到 Codex 或 Claude 的技能目录。
 
@@ -76,9 +76,9 @@ open build/StarDash.app --args --show-window
 
 “更多 → 自动检查更新”默认开启。星盘启动时检查一次，运行期间每 24 小时检查一次。GitHub API 限流时，星盘会查询项目的公开发布页。检查失败后会在一小时后重试。关闭自动检查后，仍可点击“检查更新”。
 
-发现新版时，收起的灵动岛会出现红点，展开后可在标题旁看到“更新到 v…”按钮。自动检查只获取版本信息。点击更新按钮才会执行 Homebrew 升级并重启。
+发现新版时，收起的灵动岛会出现红点，展开后可在标题旁看到“更新到 v…”按钮。自动检查只获取版本信息。点击更新按钮才会执行 Homebrew 升级。
 
-“通过 Homebrew 更新并重启”只适用于官方 Cask 安装到 `/Applications/StarDash.app` 或 `~/Applications/StarDash.app` 的应用：检查安装来源、执行 Homebrew 更新与升级、检查新版本，然后重启。升级失败时保留当前进程并显示原因；日志保存在 `~/Library/Logs/StarDash/update.log`。重启会结束当前防休眠任务。
+“更多 → 通过 Homebrew 更新”适用于通过官方 Cask 安装在 `/Applications/StarDash.app` 或 `~/Applications/StarDash.app` 的星盘。**只有安装了更高版本才会自动重启**。如果已是最新版，星盘会提示无需重启，正在运行的防休眠计时会继续。升级失败或 Homebrew 尚未同步已知新版时，星盘会保持运行并提示原因。日志保存在 `~/Library/Logs/StarDash/update.log`。手动或自动重启都会结束当前防休眠任务。
 
 手动安装的副本需自行下载新版或迁移到 Homebrew。打包和发布步骤见 [发布说明](docs/releasing.md)。
 

@@ -29,7 +29,7 @@
 将通过测试的 Windows ZIP 复制到 `build/release`，在该目录确认两个包版本相同，重新生成并验证合并的校验和。上传两个 ZIP 及一份 SHA256SUMS。Homebrew Cask 只使用 macOS 包的散列。
 
 ```sh
-VERSION=0.6.0
+VERSION=0.6.1
 shasum -a 256 "StarDash-$VERSION-macos-arm64.zip" "StarDash-$VERSION-windows.zip" > SHA256SUMS
 shasum -a 256 -c SHA256SUMS
 ```
@@ -47,6 +47,7 @@ stardash status
 stardash skill path
 ```
 
-4. 后续发布较新版本时，在旧版本的 Homebrew 安装上验证“更新并重启”：新 PID、新版本，原设置和快捷命令保留，防休眠结束；同时验证升级失败时当前进程继续运行。
+4. 在旧版 Homebrew 安装中选择“通过 Homebrew 更新”。确认安装新版后 PID 变化，原设置和快捷命令保留，防休眠结束。
+5. 在最新版启动防休眠，再次通过 Homebrew 更新。核实状态回到 `current`，PID 不变，计时继续，自动检查仍按设置调度。另验证升级失败或 Tap 尚未同步新版时进程继续运行。
 
 应用内更新使用 Homebrew 的校验、安装和失败处理，不自行下载覆盖应用。从 0.4.1 起支持后台自动检查，不自动下载应用，不支持任意自定义 `appdir`。Cask 不含卸载前强制退出步骤，避免 Homebrew 自更新中途终止正在执行升级的进程；卸载应用时应先通过星盘或 `stardash quit` 退出。
