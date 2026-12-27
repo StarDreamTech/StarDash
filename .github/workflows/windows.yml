@@ -1,0 +1,25 @@
+name: Windows capsule
+on:
+  push:
+    paths: ["Windows/**", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["Windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test the Windows app
+        shell: pwsh
+        run: ./Windows/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StarDash-Windows
+          path: build/windows/
+          if-no-files-found: error
