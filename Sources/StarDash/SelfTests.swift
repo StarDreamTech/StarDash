@@ -227,7 +227,16 @@ enum SelfTests {
             do { _ = try HomebrewUpdate.installedVersion(ControlJSON.data(bad)) } catch { rejected = true }
             try check(rejected, "未安装或非官方 Cask 必须拒绝")
         }
-        print("PASS: CLI 参数与选项边界、命令原文、数值版本比较、发布信息及官方 Homebrew 安装校验")
+        let finished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .utility).async {
+            let printTool = URL(fileURLWithPath: "/usr/bin/printf")
+            let data = try? HomebrewUpdate.run(printTool, ["%s", "stardash"])
+            if data == Data("stardash".utf8) { finished.signal() }
+        }
+        try check(finished.wait(timeout: .now() + 5) == .success, "更新查询子进程未返回完整输出或未读到 EOF")
+        let failed = try? HomebrewUpdate.run(URL(fileURLWithPath: "/usr/bin/false"), [], log: .nullDevice)
+        try check(failed == nil, "更新子进程退出失败时应报告错误")
+        print("PASS: CLI 参数、版本比较、官方 Homebrew 安装校验、查询输出完成及子进程失败处理")
     }
 
     private static func commands() throws {

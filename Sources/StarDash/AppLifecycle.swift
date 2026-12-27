@@ -44,17 +44,20 @@ enum HomebrewUpdate {
 
     static func run(_ executable: URL, _ arguments: [String], log: FileHandle? = nil) throws -> Data {
         let process = Process()
-        let output = Pipe()
+        let output = log == nil ? Pipe() : nil
         process.executableURL = executable
         process.arguments = arguments
-        process.standardOutput = log ?? output.fileHandleForWriting
+        // Passing the Pipe lets Process close the parent's write end when it launches.
+        // A retained write handle would keep the reader waiting for EOF after brew exits.
+        if let output { process.standardOutput = output }
+        else { process.standardOutput = log }
         process.standardError = log ?? FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
         var environment = ProcessInfo.processInfo.environment
         environment["HOMEBREW_NO_ENV_HINTS"] = "1"
         process.environment = environment
         try process.run()
-        let data = log == nil ? output.fileHandleForReading.readDataToEndOfFile() : Data()
+        let data = output?.fileHandleForReading.readDataToEndOfFile() ?? Data()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else {
             throw dashError("Homebrew 执行失败（\(process.terminationStatus)），当前星盘继续运行。请查看更新日志。")
@@ -75,7 +78,7 @@ enum HomebrewUpdate {
 }
 
 final class AppLifecycle: ObservableObject {
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.5.0" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.5.1" }
     @Published private(set) var loginStatus = "disabled"
     @Published private(set) var updateState = "idle"
     @Published private(set) var latestVersion: String?
