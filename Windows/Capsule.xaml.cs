@@ -173,6 +173,10 @@ namespace StarDash
             Pin.Background = pinned ? Brush("Track") : Brushes.Transparent;
             Compact.Content = compact ? "展开" : "精简";
             Width = Math.Min(expanded ? 380 : MiniWidth, area.Width);
+            // WPF queues the invalidation of ancestors when a nested graph is hidden.
+            // Flush the layout pass before reading the height for a borderless window.
+            Body.UpdateLayout();
+            Body.InvalidateMeasure();
             Body.Measure(new Size(Width - 2, double.PositiveInfinity));
             Height = Math.Min(expanded ? Math.Ceiling(Body.DesiredSize.Height) + 2 : MiniHeight, area.Height - 12);
             Left = Math.Round(area.Left + (area.Width - Width) / 2);
@@ -372,7 +376,9 @@ namespace StarDash
             double normalHeight = Height;
             compact = true;
             LayoutPanel();
-            if (Height >= normalHeight) throw new InvalidOperationException("Compact size");
+            Snapshot("compact.png");
+            if (Height >= normalHeight)
+                throw new InvalidOperationException($"Compact size {Height}, full {normalHeight}, desired {Body.DesiredSize}");
             ChangeTheme("system");
             if (dark != IsDark()) throw new InvalidOperationException("Follow system");
             pinned = false;
