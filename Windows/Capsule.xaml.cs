@@ -59,6 +59,9 @@ namespace StarDash
         {
             testing = test;
             InitializeComponent();
+            var icon = new IconBitmapDecoder(new Uri("pack://application:,,,/StarDash.ico"),
+                                             BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            Logo.Source = icon.Frames.OrderByDescending(frame => frame.PixelWidth).First();
             theme = test ? "system" : Registry.GetValue(SettingsKey, "Theme", "system") as string;
             if (theme != "dark" && theme != "light") theme = "system";
             compact = !test && Equals(Registry.GetValue(SettingsKey, "Compact", 0), 1);
@@ -164,7 +167,8 @@ namespace StarDash
             var area = SystemParameters.WorkArea;
             Mini.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
             Details.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
-            UpGraph.Visibility = DownGraph.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            UpDuration.Visibility = DownDuration.Visibility =
+                UpGraph.Visibility = DownGraph.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             Pin.Content = pinned ? "取消固定" : "固定";
             Pin.Background = pinned ? Brush("Track") : Brushes.Transparent;
             Compact.Content = compact ? "展开" : "精简";
@@ -306,6 +310,12 @@ namespace StarDash
         private void Chart(Canvas canvas, bool down, int seconds)
         {
             canvas.Children.Clear();
+            if (seconds == 60)
+            {
+                foreach (var y in new[] { canvas.Height / 2, canvas.Height - 1.5 })
+                    canvas.Children.Add(new Line { X1 = 0, X2 = canvas.ActualWidth, Y1 = y, Y2 = y,
+                        Stroke = Brush("Edge"), StrokeDashArray = new DoubleCollection { 2, 3 } });
+            }
             var samples = history.Where(s => current.At - s.At <= seconds).ToArray();
             if (samples.Length == 0 || canvas.ActualWidth < 4) return;
             var ink = Brush(down ? "Down" : "Up");
@@ -344,19 +354,27 @@ namespace StarDash
         {
             Show();
             Refresh();
-            Thread.Sleep(500);
-            Refresh();
+            for (int i = 0; i < 5; ++i) { Thread.Sleep(1600); Refresh(); }
             if (double.IsNaN(current.Cpu) || double.IsNaN(current.Disk) || double.IsNaN(current.Ram))
                 throw new InvalidOperationException("Windows counters unavailable");
             if (!Sample.Rate(1500000).EndsWith(" MB/s")) throw new InvalidOperationException("Rate units");
             ChangeTheme("dark");
             Snapshot("mini.png");
+            ChangeTheme("light");
+            Snapshot("mini-light.png");
+            ChangeTheme("dark");
             TogglePin();
             if (!expanded || !pinned || Height < 300 || Width != 380) throw new InvalidOperationException("Expand or pin failed");
             Snapshot("dark.png");
             ChangeTheme("light");
             if (dark) throw new InvalidOperationException("Theme failed");
             Snapshot("light.png");
+            double normalHeight = Height;
+            compact = true;
+            LayoutPanel();
+            if (Height >= normalHeight) throw new InvalidOperationException("Compact size");
+            ChangeTheme("system");
+            if (dark != IsDark()) throw new InvalidOperationException("Follow system");
             pinned = false;
             ShowDetails(false);
             if (Height != MiniHeight || Width != MiniWidth) throw new InvalidOperationException("Collapse failed");
