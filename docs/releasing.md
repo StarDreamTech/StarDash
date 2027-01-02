@@ -29,7 +29,7 @@
 将通过测试的 Windows ZIP 复制到 `build/release`，在该目录确认两个包版本相同，重新生成并验证合并的校验和。上传两个 ZIP 及一份 SHA256SUMS。Homebrew Cask 只使用 macOS 包的散列。
 
 ```sh
-VERSION=0.7.1
+VERSION=0.7.2
 shasum -a 256 "StarDash-$VERSION-macos-arm64.zip" "StarDash-$VERSION-windows.zip" > SHA256SUMS
 shasum -a 256 -c SHA256SUMS
 ```

@@ -220,7 +220,28 @@ enum SelfTests {
         try check(pointer.update(inside: true, now: start.addingTimeInterval(0.2), holdOpen: false) == .none, "离开途中又回来应保持展开")
         try check(pointer.update(inside: false, now: start.addingTimeInterval(0.3), holdOpen: false) == .none, "再次离开开始计时")
         try check(pointer.update(inside: false, now: start.addingTimeInterval(0.63), holdOpen: false) == .collapse, "离开一会儿应收起")
-        try check(pointer.setPinned(true) == .expand, "点菜单栏应固定展开")
+        var click = IslandPointer()
+        try check(click.reveal(now: start) == .expand && !click.pinned, "普通点击只能临时展开")
+        try check(click.update(inside: false, now: start.addingTimeInterval(0.6), holdOpen: false) == .none,
+                  "从菜单栏移入时应留出时间")
+        _ = click.update(inside: true, now: start.addingTimeInterval(0.7), holdOpen: false)
+        _ = click.update(inside: false, now: start.addingTimeInterval(0.75), holdOpen: false)
+        try check(click.update(inside: false, now: start.addingTimeInterval(1.1), holdOpen: false) == .collapse,
+                  "移入后离开应立即按正常延迟收起")
+        _ = click.reveal(now: start)
+        _ = click.update(inside: false, now: start.addingTimeInterval(1.3), holdOpen: false)
+        try check(click.update(inside: false, now: start.addingTimeInterval(1.7), holdOpen: false) == .collapse,
+                  "点击后未移入也应收起")
+        _ = click.setPinned(true)
+        try check(click.dismiss() == .collapse && !click.pinned && !click.expanded, "再次点击应取消固定并收起")
+        _ = click.update(inside: true, now: start, holdOpen: false)
+        try check(click.update(inside: true, now: start.addingTimeInterval(1), holdOpen: false) == .none
+                  && !click.expanded, "主动收起时不应立即重新展开")
+        _ = click.update(inside: false, now: start.addingTimeInterval(1.1), holdOpen: false)
+        _ = click.update(inside: true, now: start.addingTimeInterval(1.2), holdOpen: false)
+        try check(click.update(inside: true, now: start.addingTimeInterval(1.3), holdOpen: false) == .expand,
+                  "再次悬停应展开")
+        try check(pointer.setPinned(true) == .expand, "点图钉应固定展开")
         try check(pointer.update(inside: false, now: start.addingTimeInterval(2), holdOpen: false) == .none && pointer.expanded,
                   "固定后指针离开也保持展开")
         _ = pointer.setPinned(false)
@@ -248,7 +269,7 @@ enum SelfTests {
             try check(abs(liveNotch.midX - live.frame.midX) < 2 && liveNotch.minY >= live.visibleFrame.maxY - 2,
                       "本机刘海应在内置屏顶部正中")
         }
-        print("PASS: 灵动岛位置、悬停、命令编辑期间收起和关闭后恢复固定")
+        print("PASS: 灵动岛位置、临时展开与自动收起、图钉和编辑期间避让")
     }
 
     private static func cli() throws {

@@ -6,6 +6,8 @@ struct IslandPointer: Equatable {
     var pinned = false
     private var insideSince: Date?
     private var outsideSince: Date?
+    private var approachUntil: Date?
+    private var waitForExit = false
 
     static let expandDelay: TimeInterval = 0.08
     static let collapseDelay: TimeInterval = 0.32
@@ -14,7 +16,29 @@ struct IslandPointer: Equatable {
         case none, expand, collapse
     }
 
+    mutating func reveal(now: Date) -> Change {
+        guard !expanded else { return .none }
+        // A click can start a long way from the island. Once the pointer enters,
+        // use the same leave delay as a hover.
+        insideSince = nil
+        outsideSince = nil
+        waitForExit = false
+        approachUntil = now.addingTimeInterval(1.2)
+        expanded = true
+        return .expand
+    }
+
+    mutating func dismiss() -> Change {
+        _ = setPinned(false)
+        waitForExit = true
+        guard expanded else { return .none }
+        expanded = false
+        return .collapse
+    }
+
     mutating func setPinned(_ value: Bool) -> Change {
+        approachUntil = nil
+        waitForExit = false
         pinned = value
         insideSince = nil
         outsideSince = nil
@@ -26,12 +50,19 @@ struct IslandPointer: Equatable {
     mutating func update(inside: Bool, now: Date, holdOpen: Bool, editingCommand: Bool = false) -> Change {
         // Editing takes precedence over hover, menus and pinning without losing the pin.
         if editingCommand {
+            approachUntil = nil
+            waitForExit = false
             insideSince = nil
             outsideSince = nil
             guard expanded else { return .none }
             expanded = false
             return .collapse
         }
+        if waitForExit {
+            if !inside { waitForExit = false }
+            return .none
+        }
+        if inside { approachUntil = nil }
         // A menu in a floating window must not summon the island over its own anchor.
         if holdOpen && !pinned {
             insideSince = nil
@@ -56,6 +87,8 @@ struct IslandPointer: Equatable {
         }
         insideSince = nil
         guard expanded else { outsideSince = nil; return .none }
+        if let approachUntil, now < approachUntil { return .none }
+        approachUntil = nil
         if outsideSince == nil { outsideSince = now; return .none }
         guard now.timeIntervalSince(outsideSince!) >= Self.collapseDelay else { return .none }
         expanded = false
@@ -114,6 +147,7 @@ enum IslandLayout {
 final class IslandModel: ObservableObject {
     @Published var expanded = false
     @Published var hasNotch = false
+    @Published var pinned = false
 }
 
 private struct IslandUpdateDot: View {
@@ -170,7 +204,7 @@ final class IslandController: NSObject {
     private var probe: NSHostingView<DashboardView>?
     private var timer: Timer?
     private var pointer = IslandPointer()
-    private var trackingMenus = 0
+    private let trackingMenus = NSHashTable<NSMenu>.weakObjects()
     private var contentSize = CGSize(width: DashboardView.width, height: 560)
     private var lastFrames: IslandFrames?
     private var observers: [NSObjectProtocol] = []
@@ -207,12 +241,12 @@ final class IslandController: NSObject {
         self.panel = panel
         self.host = host
         let begin = NotificationCenter.default.addObserver(
-            forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.trackingMenus += 1
+            forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] note in
+            if let menu = note.object as? NSMenu { self?.trackingMenus.add(menu) }
         }
         let end = NotificationCenter.default.addObserver(
-            forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.trackingMenus = max(0, (self?.trackingMenus ?? 1) - 1)
+            forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] note in
+            if let menu = note.object as? NSMenu { self?.trackingMenus.remove(menu) }
         }
         observers = [begin, end]
         apply(expanded: false, animated: false)
@@ -234,9 +268,24 @@ final class IslandController: NSObject {
         tick()
     }
 
+    func reveal() {
+        guard commandEditor == nil else { return }
+        if pointer.reveal(now: Date()) == .expand { apply(expanded: true, animated: true) }
+        panel?.orderFrontRegardless()
+    }
+
+    func togglePanel() {
+        guard commandEditor == nil else { return }
+        guard pointer.expanded else { reveal(); return }
+        _ = pointer.dismiss()
+        state.pinned = false
+        apply(expanded: false, animated: true)
+    }
+
     func togglePinned() {
         guard commandEditor == nil else { return }
         let change = pointer.setPinned(!pointer.pinned)
+        state.pinned = pointer.pinned
         if change == .expand { apply(expanded: true, animated: true) }
         else if !pointer.pinned { tick() }
         panel?.orderFrontRegardless()
@@ -272,6 +321,13 @@ final class IslandController: NSObject {
                                    notch: IslandLayout.notch(on: screen), content: contentSize)
     }
 
+    private static func overMenu(_ point: NSPoint) -> Bool {
+        NSApp.windows.contains { window in
+            window.isVisible && window.level == .popUpMenu &&
+                window.frame.insetBy(dx: -8, dy: -8).contains(point)
+        }
+    }
+
     private func tick() {
         guard let frames = currentFrames(), let panel else { return }
         if frames != lastFrames {
@@ -279,11 +335,25 @@ final class IslandController: NSObject {
         }
         let mouse = NSEvent.mouseLocation
         let inside = (pointer.expanded ? frames.hitExpanded : frames.hitCollapsed).contains(mouse)
-        let hold = trackingMenus > 0 || NSApp.modalWindow != nil || model.shelf.opening
+        let action = model.shelf.interaction
+        let ownMenu = action?.window === panel
+        // A shelf menu may extend past the panel, especially a submenu. Let the
+        // normal leave timer run only when outside both the island and the menu.
+        let hold: Bool
+        if ownMenu {
+            hold = inside || (action?.menu != nil && Self.overMenu(mouse))
+        } else {
+            hold = !trackingMenus.allObjects.isEmpty || NSApp.modalWindow != nil || action != nil
+        }
         let editing = commandEditor != nil
         switch pointer.update(inside: inside, now: Date(), holdOpen: hold, editingCommand: editing) {
         case .expand: apply(expanded: true, animated: true)
-        case .collapse: apply(expanded: false, animated: !editing)
+        case .collapse:
+            if ownMenu, let action {
+                action.menu?.cancelTracking()
+                model.shelf.finishInteraction(action)
+            }
+            apply(expanded: false, animated: !editing)
         case .none: break
         }
         // Keep live readings unless even the collapsed panel would obscure the editor.
