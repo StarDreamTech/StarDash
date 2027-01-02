@@ -10,6 +10,21 @@ extension NSImage {
     }()
 }
 
+private struct IslandPinButton: View {
+    @ObservedObject var island: IslandModel
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            Image(systemName: island.pinned ? "pin.fill" : "pin")
+                .foregroundStyle(island.pinned ? DashColor.accent : DashColor.muted)
+                .frame(width: 18, height: 20)
+        }
+        .help(island.pinned ? "取消固定，移开鼠标自动收起" : "固定灵动岛")
+        .accessibilityLabel(island.pinned ? "取消固定灵动岛" : "固定灵动岛")
+    }
+}
+
 struct DashboardView: View {
     @ObservedObject var model: AppModel
     let floating: Bool
@@ -19,7 +34,7 @@ struct DashboardView: View {
     let quit: () -> Void
     let editCommand: (CommandShortcut?) -> Void
     var manageShelf: () -> Void = {}
-    var island = false
+    var island: IslandModel?
     static let width: CGFloat = 372
 
     var body: some View {
@@ -33,14 +48,16 @@ struct DashboardView: View {
                 if model.showBattery, model.snapshot.battery.present != false {
                     BatteryStatus(reading: model.snapshot.battery)
                 }
-                if floating && !island {
+                if let island {
+                    IslandPinButton(island: island, toggle: setPinned)
+                } else if floating {
                     Button { model.pinned.toggle(); setPinned() } label: {
                         Image(systemName: model.pinned ? "pin.fill" : "pin")
                     }
                     .help(model.pinned ? "取消置顶" : "置顶悬浮窗口")
                     .accessibilityLabel(model.pinned ? "取消置顶" : "置顶悬浮窗口")
                 }
-                if !island {
+                if island == nil {
                     Button(action: switchMode) {
                         Image(systemName: floating ? "menubar.rectangle" : "rectangle.on.rectangle")
                     }

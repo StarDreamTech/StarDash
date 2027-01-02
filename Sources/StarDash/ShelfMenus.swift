@@ -7,7 +7,22 @@ struct ShelfIcon: Identifiable {
     let index: Int
     let name: String
     let image: NSImage
+    let app: NSRunningApplication
+    let entry: AXUIElement
+
+    // Keep a handle only for the original process lifetime, never across PID reuse.
+    func matches(_ candidate: NSRunningApplication?) -> Bool {
+        guard let candidate else { return false }
+        return !app.isTerminated && app == candidate && candidate.processIdentifier == pid
+            && candidate.bundleIdentifier == bundle
+    }
     var id: String { "\(bundle)#\(pid)#\(index)" }
+}
+
+final class ShelfInteraction {
+    weak var window: NSWindow?
+    weak var menu: NSMenu?
+    init(window: NSWindow) { self.window = window }
 }
 
 struct ShelfLine {
@@ -116,19 +131,29 @@ final class ShelfAnchor: NSButton {
     override func rightMouseDown(with event: NSEvent) { openMenu() }
 
     @objc func openMenu() {
-        guard let shelf, let icon, !shelf.opening else { return }
+        guard let shelf, let icon, let window, !shelf.opening else { return }
         guard AXIsProcessTrusted() else { shelf.refresh(); return }
         shelf.message = nil
-        shelf.opening = true
+        let action = ShelfInteraction(window: window)
+        shelf.beginInteraction(action)
+        let loadItems = shelf.loadItems
         ShelfAX.queue.async { [weak self, weak shelf] in
-            let buttons = ShelfAX.items(icon.pid)
-            let element = buttons.indices.contains(icon.index) ? buttons[icon.index] : nil
+            let buttons = loadItems(icon.pid)
+            let element: AXUIElement?
+            if buttons.indices.contains(icon.index) {
+                element = buttons[icon.index]
+            } else if buttons.isEmpty, ShelfAX.value(icon.entry, kAXRoleAttribute) as? String == kAXMenuBarItemRole {
+                // Some providers stop enumerating hidden items but still serve their live handles.
+                element = icon.entry
+            } else {
+                element = nil
+            }
             let lines = element.flatMap { ShelfAX.menu($0) }
             DispatchQueue.main.async {
-                guard let shelf else { return }
-                defer { shelf.opening = false }
+                guard let shelf, shelf.interaction === action else { return }
+                defer { shelf.finishInteraction(action) }
                 guard let self, self.window?.isVisible == true, self.icon?.id == icon.id, shelf.selected.contains(icon.bundle),
-                      NSRunningApplication(processIdentifier: icon.pid)?.bundleIdentifier == icon.bundle else { return }
+                      icon.matches(NSRunningApplication(processIdentifier: icon.pid)) else { return }
                 guard let element else {
                     shelf.message = "无法访问该图标，请在管理中恢复到菜单栏。"
                     shelf.refresh()
@@ -141,6 +166,7 @@ final class ShelfAnchor: NSButton {
                 }
                 self.selected = nil
                 let menu = self.buildMenu(lines)
+                action.menu = menu
                 menu.popUp(positioning: nil, at: NSPoint(x: 0, y: self.isFlipped ? self.bounds.maxY + 4 : -4), in: self)
                 if let target = self.selected, shelf.selected.contains(icon.bundle) {
                     shelf.press(target, icon: icon, popover: false)

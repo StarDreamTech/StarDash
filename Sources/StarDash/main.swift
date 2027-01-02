@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
             button.image = .starDashMark
-            button.toolTip = "星盘 · 移到屏幕顶部中间展开，再点这里可固定"
+            button.toolTip = "星盘 · 点击展开或收起，点面板图钉可固定"
             button.target = self
             button.action = #selector(togglePanel)
         }
@@ -43,8 +43,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             guard let self else { fatalError("星盘已退出") }
             return self.dashboard(floating: false, island: true)
         }
-        island.start()
         self.island = island
+        island.start()
         model.setVisible(true)
         model.shelf.start()
         floating = UserDefaults.standard.bool(forKey: "preferFloating")
@@ -150,11 +150,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         DashboardView(model: model, floating: floating,
                       switchMode: { [weak self] in self?.switchMode() },
                       resize: { [weak self] in self?.resizeViews() },
-                      setPinned: { [weak self] in self?.panel?.level = self?.model.pinned == true ? .floating : .normal },
+                      setPinned: { [weak self] in
+                          if island { self?.island?.togglePinned() }
+                          else { self?.panel?.level = self?.model.pinned == true ? .floating : .normal }
+                      },
                       quit: { NSApp.terminate(nil) },
                       editCommand: { [weak self] command in self?.showCommandEditor(command) },
                       manageShelf: { [weak self] in self?.manageShelf() },
-                      island: island)
+                      island: island ? self.island?.state : nil)
     }
 
     private func manageShelf() {
@@ -235,7 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     @objc private func togglePanel() {
         if shelfWindow != nil { manageShelf(); return }
-        if !focusCommandEditor() { island?.togglePinned() }
+        if !focusCommandEditor() { island?.togglePanel() }
     }
 
     private func showPopover() {
@@ -339,7 +342,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if shelfWindow != nil { manageShelf(); return true }
-        if !focusCommandEditor(), island?.status["expanded"] != true { island?.togglePinned() }
+        if !focusCommandEditor() { island?.reveal() }
         return true
     }
 

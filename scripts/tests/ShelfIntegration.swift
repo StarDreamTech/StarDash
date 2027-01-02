@@ -6,8 +6,20 @@ app.setActivationPolicy(.accessory)
 let suite = "tech.stardream.shelftest.integration"
 let prefs = UserDefaults(suiteName: suite)!
 prefs.removePersistentDomain(forName: suite)
-let shelf = MenuShelf(defaults: prefs)
 let pid = pid_t(try! String(contentsOfFile: "build/shelf-check/fixture.pid", encoding: .utf8))!
+// Some apps stop returning their AX extras only while hidden. Simulate that
+// without changing the fixture process, so a stale PID cannot pass the test.
+final class Discovery {
+    private let lock = NSLock()
+    private var missing = false
+    func setMissing(_ value: Bool) { lock.withLock { missing = value } }
+    func read(_ id: pid_t) -> [AXUIElement] {
+        if id == pid && lock.withLock({ missing }) { return [] }
+        return ShelfAX.items(id)
+    }
+}
+let discovery = Discovery()
+let shelf = MenuShelf(defaults: prefs, loadItems: discovery.read)
 let target = "tech.stardream.shelftest.example"
 let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
     "build/shelf-check")
@@ -102,6 +114,14 @@ let token = NotificationCenter.default.addObserver(
     RunLoop.main.add(t, forMode: .common)
 }
 for i in 1...2 {
+    discovery.setMissing(i == 2)
+    for _ in 0..<3 {
+        shelf.refresh()
+        wait { !shelf.scanning }
+        check(shelf.verifying.isEmpty && shelf.hidden == [target] && shelf.collected.count == 1
+                && ShelfAX.visiblePIDs()?.contains(pid) == false,
+              "a running fixture stays hidden even if AX enumeration drops out")
+    }
     if FileManager.default.fileExists(atPath: receipt.path) { try FileManager.default.removeItem(at: receipt) }
     if i == 1 {
         anchor.performClick(nil)
@@ -114,6 +134,7 @@ for i in 1...2 {
     wait { FileManager.default.fileExists(atPath: receipt.path) }
     check(count == i && (try? String(contentsOf: receipt, encoding: .utf8)) == "OK", "menu action delivered \(i)")
 }
+discovery.setMissing(false)
 shelf.setHiding(false)
 wait { ShelfAX.visiblePIDs()?.contains(pid) == true }
 check(

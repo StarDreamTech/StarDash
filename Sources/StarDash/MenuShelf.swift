@@ -28,23 +28,41 @@ final class MenuShelf: ObservableObject {
     @Published private(set) var verifying = Set<String>()
     @Published private(set) var hideOriginals: Bool
     @Published var message: String?
-    var opening = false {
-        didSet { if !opening && refreshPending { refresh() } }
+    private(set) var interaction: ShelfInteraction?
+    var opening: Bool { interaction != nil }
+
+    func beginInteraction(_ action: ShelfInteraction) {
+        interaction = action
+        // A slow or unresponsive AX provider must not hold the island indefinitely.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self, weak action] in
+            guard let self, let action, self.interaction === action, action.menu == nil else { return }
+            self.message = "应用响应超时，请重试。"
+            self.finishInteraction(action)
+        }
+    }
+
+    func finishInteraction(_ action: ShelfInteraction) {
+        guard interaction === action else { return }
+        interaction = nil
+        if refreshPending { refresh() }
     }
     var managing = false
     let supported = SDShelfSession.supported()
+    let loadItems: (pid_t) -> [AXUIElement]
     private let defaults: UserDefaults
     private let worker = DispatchQueue(label: "StarDash.shelf.scan", qos: .utility)
     private var timer: Timer?
     private var stopped = false
     private var session: SDShelfSession?
+    private var pending: SDShelfSession?
     private var seen = Set<String>()
     private var plan: ShelfPlan?
     private var activePIDs = Set<pid_t>()
     private var generation = 0
     private var refreshPending = false
 
-    init(defaults: UserDefaults) {
+    init(defaults: UserDefaults, loadItems: @escaping (pid_t) -> [AXUIElement] = ShelfAX.items) {
+        self.loadItems = loadItems
         self.defaults = defaults
         let initial = Set((defaults.stringArray(forKey: "shelfSelection") ?? []).filter(ShelfPlan.eligible))
         selected = initial
@@ -75,6 +93,8 @@ final class MenuShelf: ObservableObject {
 
     func stop() {
         stopped = true
+        interaction?.menu?.cancelTracking()
+        interaction = nil
         timer?.invalidate()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         releaseSession()
@@ -98,39 +118,50 @@ final class MenuShelf: ObservableObject {
         let ids = running.map(\.processIdentifier)
         let stamp = generation
         scanning = true
+        let loadItems = self.loadItems
         worker.async { [weak self] in
             let lock = NSLock()
-            var counts = [pid_t: Int]()
+            var items = [pid_t: [AXUIElement]]()
             DispatchQueue.concurrentPerform(iterations: ids.count) { i in
-                let count = ShelfAX.items(ids[i]).count
-                lock.withLock { counts[ids[i]] = count }
+                let entries = loadItems(ids[i])
+                lock.withLock { items[ids[i]] = entries }
             }
-            let result = counts
+            let result = items
             DispatchQueue.main.async {
                 guard let self, !self.stopped else { return }
                 self.scanning = false
                 if self.generation == stamp && !self.opening {
-                    self.update(running, counts: result)
+                    self.update(running, items: result)
                 }
                 if self.refreshPending { self.refresh() }
             }
         }
     }
 
-    private func update(_ running: [NSRunningApplication], counts: [pid_t: Int]) {
+    private func update(_ running: [NSRunningApplication], items: [pid_t: [AXUIElement]]) {
         var current = [ShelfIcon]()
         for app in running where !app.isTerminated {
             guard let id = app.bundleIdentifier else { continue }
             let pid = app.processIdentifier
-            let n = counts[pid] ?? 0
-            for index in 0..<n {
-                let name = (app.localizedName ?? id) + (n > 1 ? " · \(index + 1)" : "")
+            let entries = items[pid] ?? []
+            if entries.isEmpty {
+                // Hiding can remove AXExtrasMenuBar itself. Releasing the restriction
+                // to rediscover it would cause a hide/show loop on every scan.
+                if selected.contains(id) && hidden.contains(id) {
+                    current += icons.filter { $0.matches(app) }
+                }
+                continue
+            }
+            for (index, entry) in entries.enumerated() {
+                let name = (app.localizedName ?? id) + (entries.count > 1 ? " · \(index + 1)" : "")
                 current.append(ShelfIcon(bundle: id, pid: pid, index: index, name: name,
-                                         image: app.icon ?? .starDashMark))
+                                         image: app.icon ?? .starDashMark, app: app, entry: entry))
             }
         }
         current.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        if icons.map(\.id) != current.map(\.id) { icons = current }
+        if !icons.elementsEqual(current, by: { $0.id == $1.id && CFEqual($0.entry, $1.entry) }) {
+            icons = current
+        }
         applySelection()
     }
 
@@ -162,6 +193,8 @@ final class MenuShelf: ObservableObject {
     }
 
     private func releaseSession() {
+        pending?.end()
+        pending = nil
         session?.end()
         session = nil
         plan = nil
@@ -188,6 +221,7 @@ final class MenuShelf: ObservableObject {
                     let visible = ShelfAX.visiblePIDs()
                     DispatchQueue.main.async {
                         guard let self, let session, self.session === session else { return }
+                        guard self.pending == nil, self.verifying.isEmpty else { return }
                         if visible?.isDisjoint(with: targets) != true { self.failOpen() }
                     }
                 }
@@ -196,24 +230,27 @@ final class MenuShelf: ObservableObject {
         }
         activePIDs = targets
         let request = SDShelfSession()
-        session?.end()
-        session = request
+        // Keep the previous request active until the replacement is accepted.
+        // Dropping it first restores every icon and makes the whole bar flash.
+        pending = request
         plan = next
         verifying = next.hidden
         // Never leave a request active if the server does not confirm activation.
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self, weak request] in
-            guard let self, let request, self.session === request, !self.verifying.isEmpty else { return }
+            guard let self, let request, (self.pending === request || self.session === request), !self.verifying.isEmpty else { return }
             self.failOpen()
         }
-        // Allow a previous layout to settle before recording unaffected icons.
-        worker.asyncAfter(deadline: .now() + (hidden.isEmpty ? 0 : 0.4)) { [weak self, weak request] in
+        worker.async { [weak self, weak request] in
             let before = ShelfAX.visiblePIDs()
             DispatchQueue.main.async {
-                guard let self, let request, self.session === request else { return }
+                guard let self, let request, self.pending === request else { return }
                 guard let before, AXIsProcessTrusted() else { self.failOpen(); return }
                 let started = request.begin(withVisibleApps: next.allowed.sorted()) { [weak self, weak request] ok in
-                    guard let self, let request, self.session === request else { return }
+                    guard let self, let request, self.pending === request else { return }
                     guard ok else { self.failOpen(); return }
+                    self.session?.end()
+                    self.session = request
+                    self.pending = nil
                     self.verify(request, previous: before.subtracting(targets), targets: targets)
                 }
                 if !started { self.failOpen() }
@@ -257,7 +294,7 @@ final class MenuShelf: ObservableObject {
         ShelfAX.queue.async { [weak self] in
             var owner: pid_t = 0
             guard AXUIElementGetPid(target, &owner) == .success, owner == icon.pid,
-                  NSRunningApplication(processIdentifier: owner)?.bundleIdentifier == icon.bundle else { return }
+                  icon.matches(NSRunningApplication(processIdentifier: owner)) else { return }
             let result = ShelfAX.press(target)
             guard result != .success, result != .cannotComplete else { return }
             DispatchQueue.main.async {
