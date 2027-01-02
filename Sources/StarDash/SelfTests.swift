@@ -50,6 +50,7 @@ enum SelfTests {
         try commands()
         try cli()
         try updates()
+        try menuShelf()
         try island()
         if Bundle.main.bundleURL.pathExtension == "app" {
             try check(NSImage(named: "AppIcon")?.isValid == true, "应用图标未打包")
@@ -83,6 +84,30 @@ enum SelfTests {
         history.record(nil, at: start.addingTimeInterval(112))
         try check(history.points.isEmpty, "采集失败不能绘制假零点")
         print("PASS: 启动磁盘、速率格式、网速时间窗口及采样中断")
+    }
+
+    private static func menuShelf() throws {
+        let suite = "StarDash.MenuTest.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let target = "org.example.visible", other = "org.example.other"
+        let protected: Set<String> = ["tech.stardream.StarDash", "com.apple.wifi", "COM.APPLE.WiFi", "unidentified"]
+        let all = protected.union([target, other])
+        let selection = protected.union([target, "org.example.stopped"])
+        let plan = ShelfPlan(running: all, selected: selection, available: all)
+        try check(plan.hidden == [target] && plan.allowed == protected.union([other]), "只收起已选择的第三方图标")
+        let gone = ShelfPlan(running: all, selected: selection, available: [other])
+        try check(gone.hidden.isEmpty && gone.allowed == all, "菜单消失时释放收纳")
+        defaults.set(Array(selection), forKey: "shelfSelection")
+        let shelf = MenuShelf(defaults: defaults)
+        try check(shelf.selected == [target, "org.example.stopped"], "忽略系统图标与星盘自身")
+        shelf.setHiding(false)
+        shelf.toggle(target)
+        let reloaded = MenuShelf(defaults: defaults)
+        try check(!reloaded.hideOriginals && reloaded.selected == ["org.example.stopped"], "保存选择与只显示入口偏好")
+        reloaded.restoreAll()
+        try check(MenuShelf(defaults: defaults).selected.isEmpty, "全部恢复后不再收纳")
+        print("PASS: 菜单栏图标归属、应用退出、只显示入口、选择持久化与全部恢复")
     }
 
     private static func updates() throws {

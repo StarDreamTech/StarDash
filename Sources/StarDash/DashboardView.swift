@@ -18,6 +18,7 @@ struct DashboardView: View {
     let setPinned: () -> Void
     let quit: () -> Void
     let editCommand: (CommandShortcut?) -> Void
+    var manageShelf: () -> Void = {}
     var island = false
     static let width: CGFloat = 372
 
@@ -49,6 +50,7 @@ struct DashboardView: View {
             }
             .buttonStyle(.borderless)
 
+            ShelfStrip(shelf: model.shelf, manage: manageShelf, resize: resize)
             DashboardMetrics(model: model)
             AwakeView(awake: model.awake, minutes: $model.minutes, compact: model.compact)
             CommandShortcutsView(model: model, edit: editCommand)
@@ -69,6 +71,8 @@ struct DashboardView: View {
                 }
                 .accessibilityLabel(model.compact ? "展开面板" : "精简面板")
                 Menu {
+                    Button("管理菜单栏收纳…", action: manageShelf)
+                    Divider()
                     LifecycleMenu(lifecycle: model.lifecycle, quit: quit)
                 } label: { Image(systemName: "ellipsis.circle") }
                 .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("更多")

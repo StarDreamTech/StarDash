@@ -272,7 +272,7 @@ final class IslandController: NSObject {
         }
         let mouse = NSEvent.mouseLocation
         let inside = (pointer.expanded ? frames.hitExpanded : frames.hitCollapsed).contains(mouse)
-        let hold = trackingMenus > 0 || NSApp.modalWindow != nil
+        let hold = trackingMenus > 0 || NSApp.modalWindow != nil || (pointer.expanded && model.shelf.opening)
         let editing = commandEditor != nil
         switch pointer.update(inside: inside, now: Date(), holdOpen: hold, editingCommand: editing) {
         case .expand: apply(expanded: true, animated: true)

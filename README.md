@@ -4,18 +4,18 @@
 
 ## Windows 顶部胶囊
 
-下载 [Windows ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.1/StarDash-0.6.1-windows.zip)，完整解压后运行 `StarDash.exe`。需要 .NET Framework 4.8，目标为 Windows 10 / 11。应用未做 Windows 代码签名，首次运行可能出现系统提示。可用 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.1/SHA256SUMS) 核对安装包。
+下载 [Windows ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.0/StarDash-0.7.0-windows.zip)，完整解压后运行 `StarDash.exe`。需要 .NET Framework 4.8，目标为 Windows 10 / 11。应用未做 Windows 代码签名，首次运行可能出现系统提示。可用 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.0/SHA256SUMS) 核对安装包。
 
 - 胶囊位于主显示器工作区顶部中央。左侧显示 CPU 和系统盘已用比例，右侧显示上下行速率和最近 20 秒的曲线。
 - 展开后可以查看 60 秒曲线、内存和磁盘用量，有电池时显示电量。点击标题或托盘图标切换固定，右键菜单可退出。精简模式隐藏大曲线。
 - 网速合计活动网卡的增量，排除回环和隧道接口。虚拟网卡可能影响合计结果。外观与精简偏好保存在当前用户的 `Software\StarDreamTech\StarDash` 注册表项中。
-- 本版 Windows 提供状态胶囊。下文的终端快捷命令、定时防休眠、可拖动悬浮窗口、自启、更新与 CLI 属于 macOS 版。
+- 本版 Windows 提供状态胶囊。下文的菜单栏收纳、终端快捷命令、定时防休眠、可拖动悬浮窗口、自启、更新与 CLI 属于 macOS 版。
 
 在装有 .NET SDK 与 .NET Framework 4.8 开发包的 Windows 上，通过 PowerShell 执行 `./Windows/build.ps1` 构建，运行自检并输出 ZIP 和界面截图到 `build/windows`。
 
 ## macOS · 通过 Homebrew 安装
 
-[星盘 0.6.1](https://github.com/StarDreamTech/StarDash/releases/tag/v0.6.1) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
+[星盘 0.7.0](https://github.com/StarDreamTech/StarDash/releases/tag/v0.7.0) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
 
 > 本版使用临时签名（ad-hoc），没有 Developer ID 签名，**未经 Apple 公证**。macOS 可能阻止首次打开。已手动安装的用户请先退出并保留旧版备份，避免两个副本同时运行，不要强制覆盖。
 
@@ -24,7 +24,7 @@ brew install --cask stardreamtech/tap/stardash
 open -a StarDash
 ```
 
-若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.1/StarDash-0.6.1-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.6.1/SHA256SUMS)。
+若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.0/StarDash-0.7.0-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.0/SHA256SUMS)。
 
 将指针移到屏幕顶部中央可展开灵动岛，移开收起。点击菜单栏的星形仪表盘可固定或解除固定。运行 `stardash show floating` 打开可拖动的悬浮窗口。
 
@@ -52,6 +52,17 @@ brew upgrade --cask stardreamtech/tap/stardash
 - 随应用打包的 AI Skill，可安装到 Codex 或 Claude 的技能目录。
 
 无内置电池时隐藏电池信息。暂时没有数据的指标显示“—”或状态提示。音量、音频设备切换和锁屏按需求不提供。
+
+## macOS 菜单栏收纳
+
+1. 展开灵动岛或悬浮窗，点击「菜单栏收纳 → 选择应用」。首次使用时，请在「系统设置 → 隐私与安全性 → 辅助功能」中允许星盘。更新后如系统要求，请重新授权。
+2. 勾选正在运行的第三方应用。选择按应用保存，同一应用的多个图标一起收纳。面板显示应用图标，图标较多时可横向滚动。
+3. 左键或右键点击面板图标，星盘读取应用提供的标准菜单，在图标旁显示可操作的副本。选择菜单项后，操作交给原应用。自绘弹窗由原应用处理，可能无法打开或无法在图标旁出现。
+4. 在「管理」中取消勾选、点击「全部恢复」或退出星盘即可恢复。退出会记住选择，下次运行时重新应用。「全部恢复」会清空选择。
+
+**收起原图标是实验功能**，只在检测到兼容接口的 macOS 27.0 至 27.3 上提供，已在 27.2.1 实测。该功能使用未公开的系统接口，可能暂时影响通知中心，系统升级也可能让它失效。可关闭「收起原图标」，保留星盘内的菜单入口。其他版本仅提供面板入口。星盘不会写入控制中心的偏好设置，也不会在未选择应用时请求隐藏。若检测到其他图标意外消失，星盘会解除收纳。遇到这种情况，请先确认应用位于「应用程序」目录。
+
+实现参考了 Cloche 和 CapyBar，见[第三方许可](Resources/ThirdPartyNotices.txt)。
 
 ## macOS 构建与运行
 
@@ -148,7 +159,7 @@ python3 scripts/test-cli.py
 - 内存为扣除可回收缓存后的估算，可能与活动监视器不同；网速合计活动的 `en` 以太网／Wi-Fi 接口，不重复累计 VPN 虚拟接口。
 - 防休眠仅阻止空闲导致的系统睡眠，允许屏幕熄灭；不改变合盖、手动睡眠或系统电量保护行为。
 - 后台自动下载更新尚未实现。
-- 图标收纳、全局快捷键和其他系统控制尚未实现。未运行或接入旧收纳原型。
+- 收纳仅支持第三方应用。依赖系统版本及应用提供的菜单信息。全局快捷键尚未实现。
 - 多屏、全屏应用及长时间资源占用尚未专项验证。
 
 ## 许可证 / License

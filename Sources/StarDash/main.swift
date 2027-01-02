@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private let popover = NSPopover()
     private var panel: NSPanel?
     private var commandEditor: NSWindow?
+    private var shelfWindow: NSWindow?
     private var popupHost: NSHostingController<DashboardView>?
     private var panelHost: NSHostingController<DashboardView>?
     private var floating = false
@@ -45,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         island.start()
         self.island = island
         model.setVisible(true)
+        model.shelf.start()
         floating = UserDefaults.standard.bool(forKey: "preferFloating")
         if CommandLine.arguments.contains("--show-window") { showFloating() }
         model.lifecycle.startAutomaticChecks()
@@ -151,7 +153,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                       setPinned: { [weak self] in self?.panel?.level = self?.model.pinned == true ? .floating : .normal },
                       quit: { NSApp.terminate(nil) },
                       editCommand: { [weak self] command in self?.showCommandEditor(command) },
+                      manageShelf: { [weak self] in self?.manageShelf() },
                       island: island)
+    }
+
+    private func manageShelf() {
+        popover.performClose(nil)
+        if let shelfWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            shelfWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+        model.shelf.managing = true
+        model.shelf.refresh()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 426, height: 340),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.title = "星盘 · 菜单栏收纳"
+        window.delegate = self
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        let manager = ShelfManager(shelf: model.shelf, close: { [weak window] in window?.close() })
+        let host = NSHostingController(rootView: manager)
+        host.sizingOptions = [.preferredContentSize, .minSize, .maxSize]
+        window.contentViewController = host
+        window.setContentSize(host.view.fittingSize)
+        window.center()
+        shelfWindow = window
+        island?.setCommandEditor(window)
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     private func showCommandEditor(_ command: CommandShortcut?) {
@@ -204,6 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     @objc private func togglePanel() {
+        if shelfWindow != nil { manageShelf(); return }
         if !focusCommandEditor() { island?.togglePinned() }
     }
 
@@ -290,9 +321,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     func windowWillClose(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow, window === commandEditor else { return }
-        commandEditor = nil
-        island?.setCommandEditor(nil)
+        guard let window = notification.object as? NSWindow else { return }
+        if window === shelfWindow {
+            model.shelf.managing = false
+            shelfWindow = nil
+        } else if window === commandEditor { commandEditor = nil }
+        else { return }
+        island?.setCommandEditor(shelfWindow ?? commandEditor)
     }
 
     func popoverDidShow(_ notification: Notification) { model.setVisible(true) }
@@ -303,6 +338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if shelfWindow != nil { manageShelf(); return true }
         if !focusCommandEditor(), island?.status["expanded"] != true { island?.togglePinned() }
         return true
     }
@@ -317,7 +353,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         return .terminateNow
     }
 
-    func applicationWillTerminate(_ notification: Notification) { island?.stop(); control?.stop(); model.shutdown() }
+    func applicationWillTerminate(_ notification: Notification) { model.shelf.stop(); island?.stop(); control?.stop(); model.shutdown() }
 }
 
 do {

@@ -1,0 +1,4 @@
+module ShelfSession {
+    header "ShelfSession.h"
+    export *
+}

@@ -8,6 +8,7 @@ mkdir -p "$app_dir/Contents/MacOS" "$app_dir/Contents/Resources"
 cp "$artifact_dir/StarDash" "$app_dir/Contents/MacOS/StarDash"
 cp Resources/Info.plist "$app_dir/Contents/Info.plist"
 cp Resources/StarDashTemplate.svg "$app_dir/Contents/Resources/"
+cp Resources/ThirdPartyNotices.txt "$app_dir/Contents/Resources/"
 iconset="$PWD/build/AppIcon.iconset"
 mkdir -p "$iconset"
 sips -s format png Resources/AppIcon.svg --out "$PWD/build/AppIcon.png" >/dev/null

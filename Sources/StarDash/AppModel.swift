@@ -16,6 +16,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var commands: [CommandShortcut]
     @Published private(set) var commandMessage: String?
     let awake = KeepAwake()
+    let shelf: MenuShelf
     let lifecycle: AppLifecycle
     private let defaults: UserDefaults
     private let sampler = MetricsSampler()
@@ -26,6 +27,7 @@ final class AppModel: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        shelf = MenuShelf(defaults: defaults)
         lifecycle = AppLifecycle(defaults: defaults)
         defaults.register(defaults: ["compact": false, "pinned": false, "showCPU": true,
                                      "showMemory": true, "showStorage": true, "showNetwork": true, "showBattery": true, "minutes": 30])
