@@ -32,7 +32,13 @@ struct IslandPointer: Equatable {
             expanded = false
             return .collapse
         }
-        if pinned || holdOpen {
+        // A menu in a floating window must not summon the island over its own anchor.
+        if holdOpen && !pinned {
+            insideSince = nil
+            outsideSince = nil
+            return .none
+        }
+        if pinned {
             insideSince = nil
             outsideSince = nil
             guard !expanded else { return .none }
@@ -180,7 +186,8 @@ final class IslandController: NSObject {
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 180, height: 62),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isFloatingPanel = true
-        panel.level = .popUpMenu
+        // Keep the expanded dashboard below menus, even when it is ordered front.
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         panel.isMovable = false
         panel.hidesOnDeactivate = false
@@ -272,7 +279,7 @@ final class IslandController: NSObject {
         }
         let mouse = NSEvent.mouseLocation
         let inside = (pointer.expanded ? frames.hitExpanded : frames.hitCollapsed).contains(mouse)
-        let hold = trackingMenus > 0 || NSApp.modalWindow != nil || (pointer.expanded && model.shelf.opening)
+        let hold = trackingMenus > 0 || NSApp.modalWindow != nil || model.shelf.opening
         let editing = commandEditor != nil
         switch pointer.update(inside: inside, now: Date(), holdOpen: hold, editingCommand: editing) {
         case .expand: apply(expanded: true, animated: true)

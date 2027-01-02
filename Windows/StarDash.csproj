@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
-    <Version>0.7.0</Version>
+    <Version>0.7.1</Version>
     <AssemblyName>StarDash</AssemblyName>
     <Product>星盘 StarDash</Product>
     <Company>StarDreamTech</Company>

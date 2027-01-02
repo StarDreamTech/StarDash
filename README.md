@@ -4,7 +4,7 @@
 
 ## Windows 顶部胶囊
 
-下载 [Windows ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.0/StarDash-0.7.0-windows.zip)，完整解压后运行 `StarDash.exe`。需要 .NET Framework 4.8，目标为 Windows 10 / 11。应用未做 Windows 代码签名，首次运行可能出现系统提示。可用 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.0/SHA256SUMS) 核对安装包。
+下载 [Windows ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.1/StarDash-0.7.1-windows.zip)，完整解压后运行 `StarDash.exe`。需要 .NET Framework 4.8，目标为 Windows 10 / 11。应用未做 Windows 代码签名，首次运行可能出现系统提示。可用 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.1/SHA256SUMS) 核对安装包。
 
 - 胶囊位于主显示器工作区顶部中央。左侧显示 CPU 和系统盘已用比例，右侧显示上下行速率和最近 20 秒的曲线。
 - 展开后可以查看 60 秒曲线、内存和磁盘用量，有电池时显示电量。点击标题或托盘图标切换固定，右键菜单可退出。精简模式隐藏大曲线。
@@ -15,7 +15,7 @@
 
 ## macOS · 通过 Homebrew 安装
 
-[星盘 0.7.0](https://github.com/StarDreamTech/StarDash/releases/tag/v0.7.0) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
+[星盘 0.7.1](https://github.com/StarDreamTech/StarDash/releases/tag/v0.7.1) 适用于 **Apple Silicon Mac，macOS 13 及以上**。安装来自[星梦科技维护的 Tap](https://github.com/StarDreamTech/homebrew-tap)，包含应用和 `stardash` 命令。
 
 > 本版使用临时签名（ad-hoc），没有 Developer ID 签名，**未经 Apple 公证**。macOS 可能阻止首次打开。已手动安装的用户请先退出并保留旧版备份，避免两个副本同时运行，不要强制覆盖。
 
@@ -24,7 +24,7 @@ brew install --cask stardreamtech/tap/stardash
 open -a StarDash
 ```
 
-若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.0/StarDash-0.7.0-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.0/SHA256SUMS)。
+若 Homebrew 提示未信任，请先核对 [Cask 内容](https://github.com/StarDreamTech/homebrew-tap/blob/main/Casks/stardash.rb)，确认后运行 `brew trust --cask stardreamtech/tap/stardash` 再安装。也可直接下载 [arm64 ZIP](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.1/StarDash-0.7.1-macos-arm64.zip) 和 [SHA256SUMS](https://github.com/StarDreamTech/StarDash/releases/download/v0.7.1/SHA256SUMS)。
 
 将指针移到屏幕顶部中央可展开灵动岛，移开收起。点击菜单栏的星形仪表盘可固定或解除固定。运行 `stardash show floating` 打开可拖动的悬浮窗口。
 

@@ -212,6 +212,8 @@ enum SelfTests {
 
         var pointer = IslandPointer()
         let start = Date(timeIntervalSinceReferenceDate: 0)
+        try check(pointer.update(inside: false, now: start, holdOpen: true) == .none && !pointer.expanded,
+                  "悬浮窗打开菜单时不能自动展开灵动岛")
         try check(pointer.update(inside: true, now: start, holdOpen: false) == .none, "刚碰到不应立刻展开")
         try check(pointer.update(inside: true, now: start.addingTimeInterval(0.09), holdOpen: false) == .expand, "停在上面应展开")
         try check(pointer.update(inside: false, now: start.addingTimeInterval(0.1), holdOpen: false) == .none, "刚离开不应立刻收起")
